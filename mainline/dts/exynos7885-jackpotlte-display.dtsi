@@ -43,3 +43,9 @@
 	height-mm = <130>;
 	status = "okay";
 };
+
+/* eMMC: HS400 reads fail on the A8 (EILSEQ + HW reset); run HS200 as the T510 */
+&mmc_0 {
+	/delete-property/ mmc-hs400-1_8v;
+	/delete-property/ mmc-hs400-enhanced-strobe;
+};

@@ -1,5 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=spice-vdagent
-# hidden on SM-T510 (see scripts/trim-services.sh)
-Hidden=true

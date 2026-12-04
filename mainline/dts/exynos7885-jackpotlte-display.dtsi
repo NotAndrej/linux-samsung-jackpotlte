@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Display hand-off for the Samsung Galaxy A8 (2018).
+ *
+ * S-Boot leaves DECON0 (video mode), DSIM and the panel configured and points
+ * the DPU DMA channel G0 at 0xec000000; exynos7885-decon keeps that setup and
+ * only flips the buffer. The kernel just needs the board's buffer geometry and
+ * the DECON node enabled.
+ */
+
+/ {
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		framebuffer@ec000000 {
+			compatible = "simple-framebuffer";
+			reg = <0x0 0xec000000 0x0 (1080 * 2220 * 4)>;
+			width = <1080>;
+			height = <2220>;
+			stride = <(1080 * 4)>;
+			format = "a8r8g8b8";
+		};
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+
+		boot_fb: framebuffer@ec000000 {
+			reg = <0x0 0xec000000 0x1400000>;
+			no-map;
+		};
+	};
+};
+
+&decon {
+	memory-region = <&boot_fb>;
+	/* 5.6" 18.5:9 AMOLED */
+	width-mm = <63>;
+	height-mm = <130>;
+	status = "okay";
+};

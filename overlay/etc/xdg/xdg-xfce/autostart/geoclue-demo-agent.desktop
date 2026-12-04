@@ -1,5 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=geoclue-demo-agent
-# hidden on SM-T510 (see scripts/trim-services.sh)
-Hidden=true

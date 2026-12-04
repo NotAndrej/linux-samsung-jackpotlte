@@ -7,8 +7,8 @@
 /mainline/minimal_sboot_wrapper/
 /gpu/mesa-*/
 __pycache__/
-# closed firmware collected by scripts/get-firmware.sh: never commit
-/firmware/
+# firmware is committed here on purpose (extracted vendor blobs)
+# run firmware/extract-a8.sh to repopulate it from a VENDOR dump
 # binaries built from tools/
 /tools/longpress
 /tools/*.so

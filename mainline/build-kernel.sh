@@ -12,6 +12,7 @@ M=$(cd "$(dirname "$0")" && pwd)
 T=$(dirname "$M")
 K=${KERNEL_SRC:-$T/src/linux-7.3}
 VER=7.3
+DTB=${DTB:-exynos/exynos7885-jackpotlte.dtb}
 TARBALL=$T/dl/linux-$VER.tar.xz
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-aarch64-linux-gnu-}
 # uname -v shows user@host of the build: keep the builder's machine out of it
@@ -28,11 +29,13 @@ if [ ! -d "$K" ]; then
 	git -C "$K" -c user.name=build -c user.email=build@localhost am -q "$M"/patches/0*.patch
 fi
 
+"$M/overlay.sh" "$K"
+
 CFG=$(mktemp)
 trap 'rm -f "$CFG"' EXIT
 cat "$M/configs/t510.fragment" ${EXTRA_FRAGMENTS:-} > "$CFG"
 
 make -C "$K" -s allnoconfig KCONFIG_ALLCONFIG="$CFG"
-make -C "$K" -j"$(nproc)" Image exynos/exynos7904-gta3xlwifi.dtb
-ls -la "$K/arch/arm64/boot/Image" "$K/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dtb"
+make -C "$K" -j"$(nproc)" Image "$DTB"
+ls -la "$K/arch/arm64/boot/Image" "$K/arch/arm64/boot/dts/$DTB"
 echo KERNEL_DONE

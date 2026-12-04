@@ -1,0 +1,92 @@
+# Mainline Linux for the Samsung Galaxy A8 (2018), built from the
+# NotAndrej/linux-samsung-jackpotlte tree (mainline/patches + config fragment).
+# The raw Image+DTB are wrapped with minimal_sboot_wrapper because S-Boot
+# cannot load a mainline Image with its own mainline DTB.
+maintainer="NotAndrej <notandrej@users.noreply.github.com>"
+pkgname=linux-samsung-jackpotlte
+pkgver=7.3
+pkgrel=0
+pkgdesc="Mainline Linux for the Samsung Galaxy A8 2018 (jackpotlte)"
+arch="aarch64"
+_carch="arm64"
+_flavor="samsung-jackpotlte"
+url="https://github.com/NotAndrej/linux-samsung-jackpotlte"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps pmb:cross-native"
+makedepends="bash bc bison dtc flex openssl-dev perl pkgconf postmarketos-installkernel"
+
+_kver="$pkgver"
+_owner="NotAndrej"
+_repo="linux-samsung-jackpotlte"
+_commit="main"
+_wrapper_commit="f0fbe9c8c812f15507988153a7ae63fe316c6a66"
+_dtb="exynos/exynos7885-jackpotlte.dtb"
+_kload="0xA0000000"
+_initrd_start="0x89000000"
+_initrd_end="0x8B000000"
+_cmdline="console=tty0 loglevel=4 clk_ignore_unused"
+
+source="
+	linux-$_kver.tar.gz::https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$_kver.tar.xz
+	$_repo-$_commit.tar.gz::https://github.com/$_owner/$_repo/archive/$_commit.tar.gz
+	minimal_sboot_wrapper-$_wrapper_commit.tar.gz::https://github.com/VDavid003/minimal_sboot_wrapper/archive/$_wrapper_commit.tar.gz
+"
+builddir="$srcdir/linux-$_kver"
+
+prepare() {
+	default_prepare
+	_tree="$srcdir/$_repo-$_commit"
+
+	cp "$_tree/mainline/configs/jackpotlte.fragment" .
+
+	for p in "$_tree"/mainline/patches/0*.patch; do
+		patch -p1 --forward --no-backup-if-mismatch < "$p" \
+			|| { echo "patch failed: $p" >&2; return 1; }
+	done
+
+	# jackpotlte display/driver overlay
+	"$_tree/mainline/overlay.sh" "$builddir"
+}
+
+build() {
+	unset LDFLAGS
+
+	make ARCH="$_carch" allnoconfig KCONFIG_ALLCONFIG=./jackpotlte.fragment
+	make ARCH="$_carch" -j"$(nproc)" Image modules dtbs
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot "$pkgdir"/usr
+
+	make ARCH="$_carch" \
+		INSTALL_PATH="$pkgdir"/boot \
+		INSTALL_MOD_PATH="$pkgdir"/usr \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs \
+		install dtbs_install modules_install
+	rm -f "$pkgdir"/usr/lib/modules/*/build "$pkgdir"/usr/lib/modules/*/source
+
+	install -Dm644 include/config/kernel.release \
+		"$pkgdir"/usr/share/kernel/"$_flavor"/kernel.release
+
+	# Chainload wrapper: embeds Image + our DTB, ignores S-Boot's DTB/cmdline
+	# and starts the kernel from KERNEL_LOAD. boot-deploy then only needs to
+	# pack this as the boot kernel with the initramfs as the ramdisk.
+	_w="$srcdir/minimal_sboot_wrapper-$_wrapper_commit"
+	cp "$srcdir/$_repo-$_commit/mainline/patches/sboot-wrapper.patch" "$_w"/
+	(
+		cd "$_w"
+		patch -p1 --forward --no-backup-if-mismatch < sboot-wrapper.patch
+		make \
+			CCPREFIX="${CROSS_COMPILE:-}" \
+			KERNEL_PATH="$builddir/arch/$_carch/boot/Image" \
+			DTB_PATH="$builddir/arch/$_carch/boot/dts/$_dtb" \
+			CMDLINE="$_cmdline" \
+			KERNEL_LOAD="$_kload" \
+			INITRD_START="$_initrd_start" \
+			INITRD_END="$_initrd_end"
+	)
+	install -Dm644 "$_w/wrapped_kernel" "$pkgdir"/boot/vmlinuz
+}
+
+sha512sums=""

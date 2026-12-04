@@ -1,3 +1,0 @@
-[D-BUS Service]
-Name=org.gnome.keyring.SystemPrompter
-Exec=/usr/libexec/t510/gcr-prompter

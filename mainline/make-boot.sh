@@ -16,6 +16,7 @@ K=${KERNEL_SRC:-$T/src/linux-7.3}
 O=$M/out
 I=$O/initramfs
 SRC=${1:-$M/initramfs-phase0}
+DTB=${DTB:-exynos/exynos7885-jackpotlte.dtb}
 # default: kernel warnings and systemd messages on screen (see what fails);
 # SPLASH=1: S-Boot logo stays (deferred fbcon takeover), then the Plymouth splash;
 # FB_MARK=1: the wrapper paints a green bar when it gets control (bring-up)
@@ -59,7 +60,7 @@ RD_SIZE=$(stat -c %s "$O/initramfs.cpio.gz")
 make -s -C "$M/minimal_sboot_wrapper" clean >/dev/null 2>&1 || true
 make -s -C "$M/minimal_sboot_wrapper" \
 	KERNEL_PATH="$K/arch/arm64/boot/Image" \
-	DTB_PATH="$K/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dtb" \
+	DTB_PATH="$K/arch/arm64/boot/dts/$DTB" \
 	CMDLINE="$CMDLINE" \
 	SEC_REBOOT_REASON_RESET=1 \
 	CHARGER_MODE=1 \

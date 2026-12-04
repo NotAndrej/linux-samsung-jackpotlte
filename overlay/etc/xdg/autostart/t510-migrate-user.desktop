@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=SM-T510 settings update
-Comment=Brings this user's panel settings up to the project's defaults (once per change)
-Exec=/usr/libexec/t510/migrate-user
-OnlyShowIn=XFCE;
-NoDisplay=true

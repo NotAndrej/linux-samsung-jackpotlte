@@ -1,5 +1,0 @@
-#!/bin/sh
-# LightDM display and session setup. t510-rotate restarts LightDM with a
-# one-shot autologin into the same user; LightDM has read its configuration
-# by now, so drop it for the next start.
-rm -f /etc/lightdm/lightdm.conf.d/60-t510-rotate-autologin.conf

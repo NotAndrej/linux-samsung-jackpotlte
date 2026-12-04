@@ -1,5 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=org.gnome.Evolution-alarm-notify
-# hidden on SM-T510 (see scripts/trim-services.sh)
-Hidden=true

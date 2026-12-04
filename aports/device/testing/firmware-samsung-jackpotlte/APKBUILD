@@ -1,0 +1,28 @@
+# Firmware blobs for the Samsung Galaxy A8 (2018), pulled from the device's
+# VENDOR partition. Committed in the kernel repo under firmware/.
+# CONFIG_SCSC_CORE_FW_LOCATION in the kernel config points at this directory.
+maintainer="NotAndrej <notandrej@users.noreply.github.com>"
+pkgname=firmware-samsung-jackpotlte
+pkgver=1
+pkgrel=0
+pkgdesc="Firmware for the Samsung Galaxy A8 (2018)"
+url="https://github.com/NotAndrej/linux-samsung-jackpotlte"
+arch="aarch64"
+license="proprietary"
+options="!check !archcheck !tracedeps"
+
+_repo="linux-samsung-jackpotlte"
+_commit="main"
+_files="mx mx140.bin mx140_wlan.hcf mx140_bt.hcf calliope_sram.bin calliope_dram.bin Tfa9872.cnt tfadsp.bin"
+
+source="$_repo-$_commit.tar.gz::https://github.com/NotAndrej/$_repo/archive/$_commit.tar.gz"
+
+package() {
+	_d="$pkgdir/lib/firmware/postmarketos/samsung-jackpotlte"
+	for f in $_files; do
+		[ -f "$srcdir/$_repo-$_commit/firmware/$f" ] || continue
+		install -Dm644 "$srcdir/$_repo-$_commit/firmware/$f" "$_d/$f"
+	done
+}
+
+sha512sums=""

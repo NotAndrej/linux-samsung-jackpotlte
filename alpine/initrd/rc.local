@@ -1,0 +1,15 @@
+#!/bin/sh
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sysfs /sys 2>/dev/null
+mount -t devtmpfs devtmpfs /dev 2>/dev/null
+mkdir -p /run /tmp /var/run
+mount -t tmpfs tmpfs /run 2>/dev/null
+mount -t tmpfs tmpfs /tmp 2>/dev/null
+chmod 1777 /tmp
+hostname jackpotlte 2>/dev/null
+echo "jackpotlte: alpine up (bare, no openrc)" > /dev/console
+echo "jackpotlte: bring up S2MU004 USB-PD/CC + MUIC" > /dev/console
+/usr/local/bin/pdpoke   > /dev/console 2>&1
+/usr/local/bin/muicinit > /dev/console 2>&1
+/usr/local/bin/usbnet.sh
+echo "jackpotlte: usb0 = 172.16.42.2/24, serial getty on ttyGS0" > /dev/console

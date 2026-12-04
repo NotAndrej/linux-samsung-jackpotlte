@@ -5,6 +5,7 @@
 /rootfs/
 /mainline/out/
 /mainline/minimal_sboot_wrapper/
+/alpine/out/
 /gpu/mesa-*/
 __pycache__/
 # firmware is committed here on purpose (extracted vendor blobs)

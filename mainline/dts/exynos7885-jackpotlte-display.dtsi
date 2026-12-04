@@ -49,3 +49,33 @@
 	/delete-property/ mmc-hs400-1_8v;
 	/delete-property/ mmc-hs400-enhanced-strobe;
 };
+
+/* USB: dwc3 in peripheral mode for a configfs RNDIS + ACM gadget */
+&usbdrd {
+	status = "okay";
+};
+
+&usbdrd_dwc3 {
+	status = "okay";
+	dr_mode = "peripheral";
+	phy_type = "utmi";
+	snps,quirk-frame-length-adjustment = <0x20>;
+	snps,dis_u2_susphy_quirk;
+	snps,dis_enblslpm_quirk;
+};
+
+&usbdrd_phy {
+	status = "okay";
+};
+
+/* S2MU004 IF-PMIC / MUIC (USB D+/D- switch) on i2c_1, addr 0x3D */
+&i2c_1 {
+	status = "okay";
+	clock-frequency = <400000>;
+};
+
+/* S2MU004 fuel gauge @0x3B and USB-PD/CC @0x3C on i2c_0 */
+&i2c_0 {
+	status = "okay";
+	clock-frequency = <400000>;
+};

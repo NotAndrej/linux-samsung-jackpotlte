@@ -78,7 +78,7 @@ package() {
 		cd "$_w"
 		patch -p1 --forward --no-backup-if-mismatch < sboot-wrapper.patch
 		make \
-			CCPREFIX="${CROSS_COMPILE:-}" \
+			CCPREFIX="${CROSS_COMPILE:-aarch64-linux-gnu-}" \
 			KERNEL_PATH="$builddir/arch/$_carch/boot/Image" \
 			DTB_PATH="$builddir/arch/$_carch/boot/dts/$_dtb" \
 			CMDLINE="$_cmdline" \

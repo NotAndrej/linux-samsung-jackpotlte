@@ -18,6 +18,12 @@ CONFIG_LOG_BUF_SHIFT=18
 CONFIG_PRINTK=y
 CONFIG_PRINTK_TIME=y
 CONFIG_BLK_DEV_INITRD=y
+# Root target for the postmarketOS initramfs, compiled into the kernel: the
+# wrapper replaces the boot.img cmdline, so pmos_boot/pmos_root would otherwise
+# be lost and the initramfs would guess the wrong partition. These match the
+# recovery installer's layout (pmOS_boot = USERDATA p1, pmOS_root = USERDATA p2).
+CONFIG_CMDLINE="clk_ignore_unused pmos_boot=/dev/mmcblk0p29p1 pmos_root=/dev/mmcblk0p29p2 PMOS_FORCE_PARTITION_RESIZE"
+CONFIG_CMDLINE_EXTEND=y
 CONFIG_RD_GZIP=y
 CONFIG_BINFMT_ELF=y
 CONFIG_BINFMT_SCRIPT=y

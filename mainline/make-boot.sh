@@ -2,7 +2,7 @@
 # Pack the mainline kernel into a Samsung boot.img for SM-T510:
 # S-Boot loads minimal_sboot_wrapper as the "kernel"; the wrapper ignores the
 # S-Boot DTB and cmdline and starts Image with our DTB, using the ramdisk that
-# S-Boot places at 0x84000000 (the vendor DT's linux,initrd-start).
+# S-Boot places at 0x89000000.
 # Usage: [SPLASH=1] [FB_MARK=1] [INSTALL=1] [PANIC=s] mainline/make-boot.sh [initramfs dir]   (default: initramfs-phase0)
 # INSTALL=1: boot-install.img, whose initramfs only waits on USB for install.sh
 # PANIC=0: a panic stays on screen (bring-up); default 10: the tablet restarts
@@ -66,8 +66,8 @@ make -s -C "$M/minimal_sboot_wrapper" \
 	CHARGER_MODE=1 \
 	KERNEL_LOAD=0xA0000000 \
 	$FB_MARK_ARG \
-	INITRD_START=0x84000000 \
-	INITRD_END=$(printf '0x%x' $((0x84000000 + RD_SIZE)))
+	INITRD_START=0x89000000 \
+	INITRD_END=$(printf '0x%x' $((0x89000000 + RD_SIZE)))
 cp "$M/minimal_sboot_wrapper/wrapped_kernel" "$O/wrapped_kernel"
 
 mkbootimg \
@@ -75,7 +75,7 @@ mkbootimg \
 	--ramdisk "$O/initramfs.cpio.gz" \
 	--cmdline "$CMDLINE" \
 	--base 0x10000000 --pagesize 2048 \
-	--kernel_offset 0x00008000 --ramdisk_offset 0x74000000 --tags_offset 0x00000100 \
+	--kernel_offset 0x00008000 --ramdisk_offset 0x01000000 --tags_offset 0x00000100 \
 	--os_version 11.0.0 --os_patch_level 2023-01 \
 	--header_version 1 \
 	-o "$OUT"

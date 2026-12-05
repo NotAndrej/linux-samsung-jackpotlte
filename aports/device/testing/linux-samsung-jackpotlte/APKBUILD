@@ -22,11 +22,10 @@ _commit="main"
 _wrapper_commit="f0fbe9c8c812f15507988153a7ae63fe316c6a66"
 _dtb="exynos/exynos7885-jackpotlte.dtb"
 _kload="0xA0000000"
-# S-Boot loads the boot.img ramdisk here (the vendor DT has the same
-# linux,initrd-start, 0x84000000); the window bounds it for the kernel, which
-# stops at the cpio trailer.
-_initrd_start="0x84000000"
-_initrd_end="0x84800000"
+# S-Boot loads the boot.img ramdisk at 0x89000000 (the location the working
+# image used); the window bounds it for the kernel.
+_initrd_start="0x89000000"
+_initrd_end="0x8B000000"
 _cmdline="console=tty0 quiet loglevel=3 splash plymouth.ignore-serial-consoles plymouth.prefer-fbcon vt.global_cursor_default=0 clk_ignore_unused"
 
 source="

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Add the out-of-tree apk repository so kernel/device/firmware updates can
+# arrive through `apk upgrade` (boot-deploy writes the new boot.img to BOOT).
+REPO="https://notandrej.github.io/jackpotlte-apk/"
+grep -qF "$REPO" /etc/apk/repositories 2>/dev/null || echo "$REPO" >> /etc/apk/repositories
+exit 0

@@ -11,7 +11,6 @@ Layout
   aports/     postmarketOS packages: device-samsung-jackpotlte,
               linux-samsung-jackpotlte, firmware-samsung-jackpotlte, and a
               postmarketos-android-recovery-installer fix (BOOT partlabel)
-  alpine/     bare-Alpine boot image (initramfs + make-boot.sh)
   uniloader/  BOOT loader build (build-boot.sh + uniLoader patch)
   scripts/    build-recovery-zip.sh (full flashable zip via pmbootstrap)
   firmware/   vendor blobs pulled from the VENDOR partition

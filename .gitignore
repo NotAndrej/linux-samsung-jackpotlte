@@ -24,3 +24,8 @@ tmp/**
 *.md
 docs/
 notes/
+
+# test-only boot flow (the pmOS image builds its own initramfs)
+/alpine/
+/mainline/initramfs-phase0/
+/mainline/initramfs-phase1/

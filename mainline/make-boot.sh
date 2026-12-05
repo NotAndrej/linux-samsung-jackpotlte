@@ -2,7 +2,7 @@
 # Pack the mainline kernel into a Samsung boot.img for SM-T510:
 # S-Boot loads minimal_sboot_wrapper as the "kernel"; the wrapper ignores the
 # S-Boot DTB and cmdline and starts Image with our DTB, using the ramdisk that
-# S-Boot always places at 0x89000000.
+# S-Boot places at the boot.img header's ramdisk address (0x11000000).
 # Usage: [SPLASH=1] [FB_MARK=1] [INSTALL=1] [PANIC=s] mainline/make-boot.sh [initramfs dir]   (default: initramfs-phase0)
 # INSTALL=1: boot-install.img, whose initramfs only waits on USB for install.sh
 # PANIC=0: a panic stays on screen (bring-up); default 10: the tablet restarts
@@ -66,7 +66,8 @@ make -s -C "$M/minimal_sboot_wrapper" \
 	CHARGER_MODE=1 \
 	KERNEL_LOAD=0xA0000000 \
 	$FB_MARK_ARG \
-	INITRD_END=$(printf '0x%x' $((0x89000000 + RD_SIZE)))
+	INITRD_START=0x11000000 \
+	INITRD_END=$(printf '0x%x' $((0x11000000 + RD_SIZE)))
 cp "$M/minimal_sboot_wrapper/wrapped_kernel" "$O/wrapped_kernel"
 
 mkbootimg \

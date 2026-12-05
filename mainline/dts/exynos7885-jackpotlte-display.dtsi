@@ -38,6 +38,23 @@
 			no-map;
 		};
 	};
+
+	/*
+	 * 3000 mAh Li-ion (EB-BA530ABE), the stock SM-A530F pack.  Technology
+	 * and the design values feed POWER_SUPPLY_PROP_TECHNOLOGY and the
+	 * capacity estimate; the label strings are on the fuel-gauge node.
+	 */
+	battery: battery {
+		compatible = "simple-battery";
+		device-chemistry = "lithium-ion";
+		charge-full-design-microamp-hours = <3000000>;
+		energy-full-design-microwatt-hours = <11550000>;
+		voltage-min-design-microvolt = <3400000>;
+		voltage-max-design-microvolt = <4350000>;
+		constant-charge-current-max-microamp = <2150000>;
+		constant-charge-voltage-max-microvolt = <4350000>;
+		charge-term-current-microamp = <150000>;
+	};
 };
 
 &decon {
@@ -90,6 +107,9 @@
 		compatible = "samsung,s2mu004-muic";
 		reg = <0x3d>;
 
+		/* the same block is also the charger: VBUS and charge state */
+		samsung,charger;
+
 		/* VBUS for a device on the port, driven by the CC block */
 		otg_vbus: otg-vbus {
 			regulator-name = "otg-vbus";
@@ -110,6 +130,11 @@
 			     "samsung,s2mu005-fuel-gauge";
 		reg = <0x3b>;
 		interrupts-extended = <&gpa2 4 IRQ_TYPE_EDGE_FALLING>;
+		monitored-battery = <&battery>;
+		/* printed on the pack, not readable from the gauge */
+		samsung,manufacturer = "Samsung SDI";
+		samsung,model-name = "EB-BA530ABE";
+		samsung,serial-number = "0000000000000000";
 	};
 
 	/* USB-C CC controller; its own firmware watches the CC lines */

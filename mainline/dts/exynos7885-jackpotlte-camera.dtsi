@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Samsung Galaxy A8 (2018): the rear S5K2P6 on the CSIS1 receiver.
+ * Samsung Galaxy A8 (2018): the rear S5K2P6 on the CSIS1 receiver and the
+ * front S5K3P8SP on the CSIS0 receiver.
  *
- * The sensor is on HSI2C1, its 26 MHz master clock is CIS_CLK0 on gpc0-0,
- * its supplies are the GPIO-switched RCAM LDOs. The D-PHY is part of the
- * CSIS1 node in exynos7885.dtsi. The front S5K3P8SP (CSIS0, HSI2C0,
- * CIS_CLK1, reset gpf3-0) needs a driver of its own and is not wired yet.
+ * The rear sensor is on HSI2C1, its 26 MHz master clock is CIS_CLK0 on
+ * gpc0-0, its supplies are the GPIO-switched RCAM LDOs. The front sensor is
+ * on HSI2C0 at 0x10, its 26 MHz master clock is CIS_CLK1 on gpc0-1, its
+ * reset is gpf3-0, and it is powered by the FCAM LDO enables plus the shared
+ * 1.8 V I/O rail. The D-PHYs are part of the CSIS0/CSIS1 nodes in
+ * exynos7885.dtsi.
  */
 
 #include <dt-bindings/clock/exynos7885.h>
@@ -39,6 +42,38 @@
 		gpio = <&gpp0 3 GPIO_ACTIVE_HIGH>;	/* RCAM_AF_2P8_EN */
 		enable-active-high;
 	};
+
+	/* front camera rails; the I/O rail is the shared cam_vddio */
+	cam_vtavdd: regulator-cam-vtavdd {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_vtavdd";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		gpio = <&gpp0 0 GPIO_ACTIVE_HIGH>;	/* FCAM1 all LDOs */
+		enable-active-high;
+	};
+
+	cam_vtcore: regulator-cam-vtcore {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_vtcore";
+		regulator-min-microvolt = <1050000>;
+		regulator-max-microvolt = <1050000>;
+		gpio = <&gpp0 1 GPIO_ACTIVE_HIGH>;	/* FCAM2 all LDOs */
+		enable-active-high;
+	};
+};
+
+/* front camera receiver */
+&csis0 {
+	samsung,csis-hs-settle = <19>;
+	status = "okay";
+
+	port {
+		csis0_in: endpoint {
+			remote-endpoint = <&front_camera_out>;
+			data-lanes = <1 2 3 4>;
+		};
+	};
 };
 
 /* rear camera receiver */
@@ -50,6 +85,38 @@
 		csis1_in: endpoint {
 			remote-endpoint = <&rear_camera_out>;
 			data-lanes = <1 2 3 4>;
+		};
+	};
+};
+
+&hsi2c_0 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	/* front camera, 16 MP */
+	front_camera: camera@10 {
+		compatible = "samsung,s5k3p8sp";
+		reg = <0x10>;
+		clocks = <&cmu_top CLK_DOUT_CIS_CLK1>;
+		assigned-clocks = <&cmu_top CLK_MOUT_CIS_CLK1>,
+				  <&cmu_top CLK_DOUT_CIS_CLK1>;
+		assigned-clock-parents = <&oscclk>, <0>;
+		assigned-clock-rates = <0>, <26000000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cis_clk1>;
+		reset-gpios = <&gpf3 0 GPIO_ACTIVE_LOW>;
+		vdda-supply = <&cam_vtavdd>;
+		vddd-supply = <&cam_vtcore>;
+		vddio-supply = <&cam_vddio>;
+		orientation = <0>;	/* front */
+		rotation = <90>;
+
+		port {
+			front_camera_out: endpoint {
+				remote-endpoint = <&csis0_in>;
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <728000000>;
+			};
 		};
 	};
 };

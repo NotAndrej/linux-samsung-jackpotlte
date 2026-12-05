@@ -47,10 +47,11 @@ grep -q 'TYPEC_S2MU004' "$MAKEFILE" || sed -i '/TYPEC_S2MM005/a obj-$(CONFIG_TYP
 INC='#include "exynos7885-jackpotlte-wifibt.dtsi"'
 grep -qF "$INC" "$DTS" || printf '\n%s\n' "$INC" >> "$DTS"
 
-# Cameras: the rear S5K2P6 raw driver plus its board nodes. The CSIS
-# receiver and the SoC-side camera clocks, I2C buses and CIS_CLK pins come
-# from mainline/patches/0047+0048.
+# Cameras: the rear S5K2P6 and front S5K3P8SP raw drivers plus their board
+# nodes. The CSIS receivers and the SoC-side camera clocks, I2C buses and
+# CIS_CLK pins come from mainline/patches/0047+0048.
 cp "$M/src/s5k2p6.c" "$K/drivers/media/i2c/s5k2p6.c"
+cp "$M/src/s5k3p8sp.c" "$K/drivers/media/i2c/s5k3p8sp.c"
 cp "$M/dts/exynos7885-jackpotlte-camera.dtsi" \
 	"$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte-camera.dtsi"
 
@@ -64,8 +65,18 @@ config VIDEO_S5K2P6\
 \t  camera sensor, the rear camera of the Galaxy A8 (2018).\
 \n' "$CAMKCONFIG"
 
+grep -q 'VIDEO_S5K3P8SP' "$CAMKCONFIG" || sed -i '/^config VIDEO_S5K5E9/i\
+config VIDEO_S5K3P8SP\
+\ttristate "Samsung S5K3P8SP sensor support"\
+\tselect V4L2_CCI_I2C\
+\thelp\
+\t  This is a V4L2 sensor driver for the Samsung S5K3P8SP 16MP raw\
+\t  camera sensor, the front camera of the Galaxy A8 (2018).\
+\n' "$CAMKCONFIG"
+
 CAMMAKE="$K/drivers/media/i2c/Makefile"
 grep -q 'CONFIG_VIDEO_S5K2P6' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K5E9/a obj-$(CONFIG_VIDEO_S5K2P6)\t+= s5k2p6.o' "$CAMMAKE"
+grep -q 'CONFIG_VIDEO_S5K3P8SP' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K5E9/a obj-$(CONFIG_VIDEO_S5K3P8SP)\t+= s5k3p8sp.o' "$CAMMAKE"
 
 INC='#include "exynos7885-jackpotlte-camera.dtsi"'
 grep -qF "$INC" "$DTS" || printf '\n%s\n' "$INC" >> "$DTS"
@@ -110,3 +121,65 @@ cp "$M/dts/exynos7885-jackpotlte-audio.dtsi" \
 	"$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte-audio.dtsi"
 AINC='#include "exynos7885-jackpotlte-audio.dtsi"'
 grep -qF "$AINC" "$DTS" || printf '\n%s\n' "$AINC" >> "$DTS"
+
+# Notification LED: RGB block of the S2MU004 IF-PMIC. The MUIC driver
+# (s2mu004-typec.c above) registers it as an MFD cell and it borrows that
+# driver's regmap.
+cp "$M/src/leds-s2mu004-rgb.c" "$K/drivers/leds/rgb/leds-s2mu004-rgb.c"
+LEDKCONFIG="$K/drivers/leds/rgb/Kconfig"
+grep -q 'LEDS_S2MU004_RGB' "$LEDKCONFIG" || sed -i '/^endif # LEDS_CLASS_MULTICOLOR/i\
+config LEDS_S2MU004_RGB\
+\ttristate "Samsung S2MU004 RGB notification LED"\
+\tdepends on LEDS_CLASS_MULTICOLOR\
+\thelp\
+\t  RGB notification LED block of the Samsung S2MU004 IF-PMIC, as on\
+\t  the Galaxy A8 (2018).\
+\n' "$LEDKCONFIG"
+LEDMAKE="$K/drivers/leds/rgb/Makefile"
+grep -q 'LEDS_S2MU004_RGB' "$LEDMAKE" || printf '%s\n' \
+	'obj-$(CONFIG_LEDS_S2MU004_RGB)	+= leds-s2mu004-rgb.o' >> "$LEDMAKE"
+
+# Haptics: LRA haptic block of the S2MU004, exposed as input force-feedback.
+cp "$M/src/s2mu004-haptic.c" "$K/drivers/input/misc/s2mu004-haptic.c"
+HAPKCONFIG="$K/drivers/input/misc/Kconfig"
+grep -q 'INPUT_S2MU004_HAPTIC' "$HAPKCONFIG" || sed -i '$i\
+config INPUT_S2MU004_HAPTIC\
+\ttristate "Samsung S2MU004 haptic motor"\
+\tdepends on I2C\
+\tselect INPUT_FF_MEMLESS\
+\thelp\
+\t  Haptic motor (LRA) block of the Samsung S2MU004 IF-PMIC, exposed as\
+\t  an input device with FF_RUMBLE. Found in the Galaxy A8 (2018).\
+' "$HAPKCONFIG"
+HAPMAKE="$K/drivers/input/misc/Makefile"
+grep -q 'INPUT_S2MU004_HAPTIC' "$HAPMAKE" || printf '%s\n' \
+	'obj-$(CONFIG_INPUT_S2MU004_HAPTIC)	+= s2mu004-haptic.o' >> "$HAPMAKE"
+
+# Board sensor, LED and haptic nodes
+for f in sensors leds haptics; do
+	cp "$M/dts/exynos7885-jackpotlte-$f.dtsi" \
+		"$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte-$f.dtsi"
+	INC="#include \"exynos7885-jackpotlte-$f.dtsi\""
+	grep -qF "$INC" "$DTS" || printf '\n%s\n' "$INC" >> "$DTS"
+done
+
+# Charging status and battery info.  The S2MU004 charger/MUIC block (0x3d) had
+# no driver, so the gauge's status flipped with the current while charging
+# finished; a small charger driver reads VBUS/charge-done from its status
+# registers, and the fuel-gauge driver is extended with the battery's health
+# and label properties and asks that charger for the charge phase.
+cp "$M/src/s2mu004-charger.c" "$K/drivers/power/supply/s2mu004-charger.c"
+CHGKCONFIG="$K/drivers/power/supply/Kconfig"
+grep -q 'CHARGER_S2MU004' "$CHGKCONFIG" || sed -i '/^config BATTERY_S2MU005/i\
+config CHARGER_S2MU004\
+\ttristate "Samsung S2MU004 charger"\
+\tdepends on I2C && POWER_SUPPLY\
+\thelp\
+\t  Charger block of the Samsung S2MU004 IF-PMIC, as on the Galaxy A8\
+\t  (2018).  It reports VBUS presence and the charge state from the\
+\t  charger status registers.\
+\n' "$CHGKCONFIG"
+CHGMAKE="$K/drivers/power/supply/Makefile"
+grep -q 'CHARGER_S2MU004' "$CHGMAKE" || printf '%s\n' \
+	'obj-$(CONFIG_CHARGER_S2MU004)	+= s2mu004-charger.o' >> "$CHGMAKE"
+cp "$M/src/s2mu005-battery.c" "$K/drivers/power/supply/s2mu005-battery.c"

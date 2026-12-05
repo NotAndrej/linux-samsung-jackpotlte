@@ -1,0 +1,13 @@
+[Unit]
+Description=Samsung Galaxy A8 (2018) notification and battery LED
+After=dbus.service multi-user.target
+Wants=dbus.service
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/jackpotlte-led
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

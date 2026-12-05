@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Galaxy A8 (2018) SM-A530F: LEDs.
+ *
+ *  - the camera flash/torch is a Kinetic KTD2692 driven over its ExpressWire
+ *    (single-wire) CTRL line on TOP pin gpg1-2. Mainline has a driver
+ *    (drivers/leds/flash/leds-ktd2692.c); it registers a V4L2 flash LED
+ *    ("white:flash") with a torch/brightness control.
+ *
+ *  - the RGB notification LED is inside the S2MU004 IF-PMIC and is enabled by
+ *    just adding "samsung,rgb-led" to the MUIC node below (the MUIC driver
+ *    then registers the leds-s2mu004-rgb MFD cell -> "s2mu004:rgb").
+ */
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/leds/common.h>
+
+/* KTD2692 ExpressWire CTRL on gpg1-2 (TOP); idle level is high */
+&pinctrl_top {
+	flash_ctrl: flash-ctrl-pins {
+		samsung,pins = "gpg1-2";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <EXYNOS5420_PIN_DRV_LV1>;
+	};
+};
+
+/ {
+	flash_led: led-controller {
+		compatible = "kinetic,ktd2692";
+		ctrl-gpios = <&gpg1 2 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&flash_ctrl>;
+
+		led {
+			function = LED_FUNCTION_FLASH;
+			color = <LED_COLOR_ID_WHITE>;
+			label = "white:flash";
+			/* the chip's current is set by the external Rset */
+			flash-max-microamp = <300000>;
+			flash-max-timeout-us = <250000>;
+			led-max-microamp = <100000>;
+		};
+	};
+};
+
+/* ask the S2MU004 MUIC driver for the RGB notification LED block */
+&i2c_1 {
+	muic@3d {
+		samsung,rgb-led;
+	};
+};

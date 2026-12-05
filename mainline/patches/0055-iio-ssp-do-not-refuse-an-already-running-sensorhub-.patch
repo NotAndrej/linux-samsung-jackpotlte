@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: NotAndrej <notandrej@users.noreply.github.com>
+Subject: [PATCH] iio: ssp: do not refuse an already-running sensorhub with
+ another firmware revision
+
+---
+ drivers/iio/common/ssp_sensors/ssp_dev.c | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/iio/common/ssp_sensors/ssp_dev.c b/drivers/iio/common/ssp_sensors/ssp_dev.c
+index 828fcfe..eb81a69 100644
+--- a/drivers/iio/common/ssp_sensors/ssp_dev.c
++++ b/drivers/iio/common/ssp_sensors/ssp_dev.c
+@@ -137,8 +137,16 @@ static int ssp_check_fwbl(struct ssp_data *data)
+ 		 data->cur_firm_rev,
+ 		 data->sensorhub_info->fw_rev);
+ 
++	/*
++	 * Mainline no longer downloads the hub firmware, so a revision other
++	 * than the rinato/thermostat one is not something that can be fixed
++	 * here: warn and use the hub that is already running. Exynos7885
++	 * boards such as the Galaxy A8 (2018) run a newer firmware than this
++	 * driver was originally matched against.
++	 */
+ 	if (data->cur_firm_rev != data->sensorhub_info->fw_rev)
+-		return SSP_FW_DL_STATE_NEED_TO_SCHEDULE;
++		dev_warn(&data->spi->dev,
++			 "unexpected sensorhub firmware revision, continuing\n");
+ 
+ 	return SSP_FW_DL_STATE_NONE;
+ }
+-- 
+2.56.1
+

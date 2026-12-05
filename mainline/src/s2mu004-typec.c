@@ -27,6 +27,7 @@
 #include <linux/delay.h>
 #include <linux/i2c.h>
 #include <linux/interrupt.h>
+#include <linux/mfd/core.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/of.h>
@@ -210,6 +211,21 @@ static const struct regmap_config s2mu004_pmic_regmap_config = {
 	.max_register = 0xff,
 };
 
+/*
+ * The same I2C slave also carries the RGB notification LED block (LED_EN at
+ * 0x39, one current register per colour). It has no DT node of its own; the
+ * board node asks for it with "samsung,rgb-led" and the LED driver borrows
+ * this MUIC's regmap.
+ */
+static const struct mfd_cell s2mu004_led_cells[] = {
+	{ .name = "s2mu004-rgb" },
+};
+
+/* the charger block of the same chip, opted in with "samsung,charger" */
+static const struct mfd_cell s2mu004_charger_cells[] = {
+	{ .name = "s2mu004-charger" },
+};
+
 static int s2mu004_muic_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
@@ -231,6 +247,26 @@ static int s2mu004_muic_probe(struct i2c_client *client)
 				     "failed to init regmap\n");
 
 	i2c_set_clientdata(client, muic);
+
+	if (of_property_read_bool(np, "samsung,rgb-led")) {
+		ret = devm_mfd_add_devices(dev, PLATFORM_DEVID_NONE,
+					   s2mu004_led_cells,
+					   ARRAY_SIZE(s2mu004_led_cells),
+					   NULL, 0, NULL);
+		if (ret)
+			return dev_err_probe(dev, ret,
+					     "failed to add RGB LED cell\n");
+	}
+
+	if (of_property_read_bool(np, "samsung,charger")) {
+		ret = devm_mfd_add_devices(dev, PLATFORM_DEVID_NONE,
+					   s2mu004_charger_cells,
+					   ARRAY_SIZE(s2mu004_charger_cells),
+					   NULL, 0, NULL);
+		if (ret)
+			return dev_err_probe(dev, ret,
+					     "failed to add charger cell\n");
+	}
 
 	ret = s2mu004_muic_hw_init(muic);
 	if (ret)

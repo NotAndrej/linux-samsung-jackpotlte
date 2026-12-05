@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Galaxy A8 (2018) SM-A530F: sensors.
+ *
+ * The board does *not* put the accelerometer/gyroscope/magnetometer/
+ * ambient-light/proximity/barometer on I2C to the AP. They live behind the
+ * Samsung SSP sensor-hub MCU (an STM32F) wired to USI2 as SPI (gpp7/gpp8),
+ * exactly as the stock kernel's exynos7885-jackpotlte_eur_open_03.dts does
+ * (STM32F@0, "ssp,STM32F"). The hub multiplexes them; the AP only talks the
+ * SSP protocol to the hub.
+ *
+ * Mainline has that protocol: the "samsung,sensorhub-rinato" driver in
+ * drivers/iio/common/ssp_sensors/ (plus the ssp-accelerometer / ssp-gyroscope
+ * IIO consumers). The node below is the A8's wiring of it.
+ *
+ * The one hall/cover switch is a plain GPIO (gpa0-3) and is exposed through
+ * gpio-keys as an input switch, which mainline supports directly.
+ *
+ * The grip sensor (Abov A96T3X6) hangs on i2c_5 @0x20. Mainline has no driver
+ * for it; the node is left here so a driver can bind.
+ */
+
+#include <dt-bindings/clock/exynos7885.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/soc/samsung,exynos-usi.h>
+
+/* --- cover/hall switch (gpa0-3), reported as a lid switch --- */
+/ {
+	gpio-keys {
+		hall-switch {
+			label = "Hall";
+			gpios = <&gpa0 3 GPIO_ACTIVE_LOW>;
+			linux,input-type = <EV_SW>;
+			linux,code = <SW_LID>;
+			interrupts-extended = <&gpa0 3 IRQ_TYPE_EDGE_BOTH>;
+			wakeup-source;
+		};
+	};
+};
+
+/* --- SSP sensor hub on USI2 as SPI --- */
+
+&pinctrl_alive {
+	ssp_int: ssp-int-pins {
+		samsung,pins = "gpa1-2";	/* mcu_int1, hub -> AP */
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+	};
+
+	ssp_mcu_ap: ssp-mcu-ap-pins {
+		samsung,pins = "gpa1-3";	/* mcu_int2, hub -> AP handshake */
+		samsung,pin-function = <EXYNOS_PIN_FUNC_INPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
+	};
+};
+
+&pinctrl_top {
+	ssp_ap_mcu: ssp-ap-mcu-pins {
+		samsung,pins = "gpg1-6";	/* ap_int, AP -> hub */
+		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+	};
+
+	ssp_boot0: ssp-boot0-pins {
+		samsung,pins = "gpg1-3";	/* keep the hub in normal boot */
+		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
+		samsung,pin-val = <0>;
+	};
+
+	ssp_rst: ssp-rst-pins {
+		samsung,pins = "gpg3-5";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
+	};
+};
+
+&usi2 {
+	status = "okay";
+	samsung,mode = <USI_MODE_SPI>;
+
+	spi_4: spi@0 {
+		compatible = "samsung,exynos8895-spi",
+			     "samsung,exynos850-spi";
+		reg = <0x0 0x100>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		interrupts = <GIC_SPI 277 IRQ_TYPE_LEVEL_HIGH>;
+		samsung,spi-fifosize = <64>;
+		clocks = <&cmu_peri CLK_GOUT_USI2_PCLK>,
+			 <&cmu_peri CLK_GOUT_USI2_SCLK>;
+		clock-names = "spi", "spi_busclk0";
+		pinctrl-names = "default";
+		pinctrl-0 = <&spi4_bus &spi4_cs>;
+		num-cs = <1>;
+
+		sensorhub@0 {
+			compatible = "samsung,sensorhub-rinato";
+			reg = <0>;
+			spi-max-frequency = <8000000>;
+
+			interrupt-parent = <&gpa1>;
+			interrupts = <2 IRQ_TYPE_EDGE_FALLING>;
+
+			ap-mcu-gpios = <&gpg1 6 GPIO_ACTIVE_HIGH>;
+			mcu-ap-gpios = <&gpa1 3 GPIO_ACTIVE_HIGH>;
+			mcu-reset-gpios = <&gpg3 5 GPIO_ACTIVE_HIGH>;
+
+			pinctrl-names = "default";
+			pinctrl-0 = <&ssp_int &ssp_mcu_ap &ssp_ap_mcu
+				     &ssp_boot0 &ssp_rst>;
+		};
+	};
+};
+
+/* --- grip sensor (Abov A96T3X6) on i2c_5, no mainline driver yet --- */
+&i2c_5 {
+	status = "okay";
+	clock-frequency = <400000>;
+
+	grip@20 {
+		compatible = "abov,a96t3x6";
+		reg = <0x20>;
+		interrupt-parent = <&gpa2>;
+		interrupts = <7 IRQ_TYPE_EDGE_FALLING>;
+	};
+};

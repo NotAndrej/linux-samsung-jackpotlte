@@ -245,6 +245,9 @@ CONFIG_TOUCHSCREEN_S6SY761=y
 # CONFIG_CHARGER_S2M below
 CONFIG_POWER_SUPPLY=y
 CONFIG_BATTERY_S2MU005=y
+# A8: the fuel gauge is the S2MU004's, and its charger (VBUS + charge state)
+# is driven by our S2MU004 charger driver, not the S2M one
+CONFIG_CHARGER_S2MU004=y
 
 # Phase 3: SPEEDY bus (PMIC S2MPU08 and the codec behind it)
 CONFIG_I2C_EXYNOS_SPEEDY=y
@@ -494,6 +497,7 @@ CONFIG_VIDEO_CAMERA_SENSOR=y
 CONFIG_VIDEO_S5K4HA=y
 CONFIG_VIDEO_S5K5E9=y
 CONFIG_VIDEO_S5K2P6=y
+CONFIG_VIDEO_S5K3P8SP=y
 CONFIG_VIDEO_CAMERA_LENS=y
 CONFIG_VIDEO_DW9807_VCM=y
 CONFIG_MEDIA_PLATFORM_DRIVERS=y
@@ -548,7 +552,7 @@ CONFIG_DM_INTEGRITY=m
 CONFIG_UCLAMP_TASK=y
 CONFIG_UCLAMP_TASK_GROUP=y
 CONFIG_LEDS_TRIGGER_PATTERN=m
-CONFIG_LEDS_TRIGGER_TIMER=m
+CONFIG_LEDS_TRIGGER_TIMER=y
 CONFIG_NETFILTER_XT_MATCH_MARK=m
 CONFIG_NETFILTER_XT_MATCH_MULTIPORT=m
 CONFIG_NETFILTER_XT_MATCH_STATISTIC=m
@@ -680,3 +684,28 @@ CONFIG_FW_LOADER_COMPRESS=y	# FW_LOADER_COMPRESS_ZSTD
 CONFIG_NETFILTER_XTABLES_LEGACY=y	# prerequisite of the legacy iptables toggles
 CONFIG_IP_NF_IPTABLES_LEGACY=y	# IP_NF_FILTER/MANGLE/NAT
 CONFIG_IP6_NF_IPTABLES_LEGACY=y	# IP6_NF_FILTER/NAT/MASQUERADE
+
+# --- Galaxy A8 (2018): sensors, flash, notification LED, haptics ---
+# Sensors: the accelerometer/gyroscope live behind the Samsung SSP sensor-hub
+# on USI2's SPI (the board does not have them on I2C); mainline's SSP driver
+# exposes them as IIO devices.
+CONFIG_SPI=y
+CONFIG_SPI_S3C64XX=y
+CONFIG_IIO_SSP_SENSORHUB=y
+CONFIG_IIO_SSP_SENSORS_COMMONS=y
+# Camera flash/torch: Kinetic KTD2692 over ExpressWire on gpg1-2
+CONFIG_LEDS_CLASS_FLASH=y
+CONFIG_LEDS_EXPRESSWIRE=y
+CONFIG_LEDS_KTD2692=y
+# expose the flash/torch as a V4L2 flash subdev as well as an LED class
+CONFIG_V4L2_FLASH_LED_CLASS=y
+# Notification LED: RGB block of the S2MU004, multicolor LED class
+CONFIG_LEDS_S2MU004_RGB=y
+# Haptics: S2MU004 haptic motor through input force-feedback
+CONFIG_INPUT_S2MU004_HAPTIC=y
+CONFIG_INPUT_FF_MEMLESS=y
+CONFIG_PWM=y
+CONFIG_MFD_CORE=y
+# the notification daemon uses the kernel timer trigger for blinking
+CONFIG_LEDS_TRIGGERS=y
+CONFIG_LEDS_TRIGGER_TIMER=y

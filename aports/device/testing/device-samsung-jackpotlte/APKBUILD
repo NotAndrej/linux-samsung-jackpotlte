@@ -8,9 +8,10 @@ url="https://github.com/NotAndrej/linux-samsung-jackpotlte"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck pmb:kconfigcheck-community"
-depends="postmarketos-base linux-samsung-jackpotlte mkbootimg"
+depends="postmarketos-base linux-samsung-jackpotlte mkbootimg dbus"
 makedepends="devicepkg-dev"
-source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service"
+source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
+	jackpotlte-led.sh jackpotlte-led.service"
 subpackages="$pkgname-nonfree-firmware:nonfree_firmware"
 
 build() {
@@ -23,9 +24,15 @@ package() {
 		"$pkgdir/usr/libexec/jackpotlte-tune"
 	install -Dm644 "$startdir/jackpotlte-tune.service" \
 		"$pkgdir/usr/lib/systemd/system/jackpotlte-tune.service"
+	install -Dm755 "$startdir/jackpotlte-led.sh" \
+		"$pkgdir/usr/libexec/jackpotlte-led"
+	install -Dm644 "$startdir/jackpotlte-led.service" \
+		"$pkgdir/usr/lib/systemd/system/jackpotlte-led.service"
 	mkdir -p "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
 	ln -s ../jackpotlte-tune.service \
 		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-tune.service"
+	ln -s ../jackpotlte-led.service \
+		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-led.service"
 }
 
 nonfree_firmware() {
@@ -38,4 +45,6 @@ sha512sums="
 dc9df17786e67d758c7ea2c99baa90a39014cf0791177b497f919f863d538171e2d297bc4bc749832825103922a38939a4c645a0218c54074d325a5e8c079ca0  deviceinfo
 e76cd9138a6c6191574ec6005f7c45530c737a3c576a443caedd43b0da52f6fb96842a903e1f9c82ca2197ce16d17753bbe2906d6e5440e226d7ed82ab2103e2  jackpotlte-tune.sh
 4578e94cfc195f33821bf5a526a091deda14e50b463f7997aa8178c4dcd70b8526b0eb7b2dda9f261b29d3d0dba9b57756e88e85e88ae223e35ebf444bf531b0  jackpotlte-tune.service
+623a2e475f6a5a1f5db1b8031565f0e0747c11c728a2e2f6df1c9d38845e0d3b7c4ecab323db40c8ed6239cd05008fd8b9cfb12d4a37c454c37996d0852f4117  jackpotlte-led.sh
+977f30aaaaa1049c26d2cf3e2d49389a1177540e51f87751311f1aac74e036b3a42067a87552eeb2118094e81e7582c956f0c56714546b0752e09dbea596c4ef  jackpotlte-led.service
 "

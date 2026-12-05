@@ -11,7 +11,6 @@ Layout
   aports/     postmarketOS packages: device-samsung-jackpotlte,
               linux-samsung-jackpotlte, firmware-samsung-jackpotlte, and a
               postmarketos-android-recovery-installer fix (BOOT partlabel)
-  uniloader/  BOOT loader build (build-boot.sh + uniLoader patch)
   scripts/    build-recovery-zip.sh (full flashable zip via pmbootstrap)
   firmware/   vendor blobs pulled from the VENDOR partition
 
@@ -21,12 +20,12 @@ Build the flashable image
   # mkbootimg and qemu-user-static for the aarch64 chroot)
   sudo scripts/build-recovery-zip.sh
 
-  # BOOT image (uniLoader, kernel + dtb + initramfs embedded)
-  uniloader/build-boot.sh
+  # BOOT image (minimal S-Boot wrapper, kernel + dtb + initramfs)
+  mainline/make-boot.sh
 
 Flash (only BOOT and USERDATA are ever written)
 -----------------------------------------------
-  fastboot flash BOOT out/boot-uniloader.img     # recovery fastbootd
+  fastboot flash BOOT out/boot-mainline.img      # recovery fastbootd
   adb sideload pmos-samsung-jackpotlte.zip       # recovery; writes USERDATA
 
 Kernel details are in mainline/README.md.

@@ -13,9 +13,10 @@
 		#address-cells = <2>;
 		#size-cells = <2>;
 		ranges;
-		/* uniLoader boots its embedded DTB and never sees the boot.img
-		 * cmdline, so the boot args live here: Plymouth splash instead
-		 * of kernel logs on the 1080p panel. */
+		/* S-Boot chainloads the wrapper, which boots its embedded DTB
+		 * and replaces the boot.img cmdline, so these boot args are
+		 * the fallback: Plymouth splash instead of kernel logs on the
+		 * 1080p panel. */
 		bootargs = "console=tty0 quiet loglevel=3 splash plymouth.ignore-serial-consoles plymouth.prefer-fbcon vt.global_cursor_default=0 clk_ignore_unused";
 
 		framebuffer@ec000000 {

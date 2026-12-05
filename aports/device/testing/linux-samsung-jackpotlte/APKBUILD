@@ -1,9 +1,7 @@
 # Mainline Linux for the Samsung Galaxy A8 (2018), built from the
 # NotAndrej/linux-samsung-jackpotlte tree (mainline/patches + config fragment).
-# S-Boot cannot load a mainline Image with its own DTB, so the built Image+DTB
-# are packed into uniLoader (uniloader/), which S-Boot chainloads from BOOT as
-# the "kernel". uniLoader embeds the Image+DTB and takes the initramfs that
-# S-Boot places at 0x89000000 (RAMDISK_NO_COPY); boot-deploy packs both.
+# The raw Image+DTB are wrapped with minimal_sboot_wrapper because S-Boot
+# cannot load a mainline Image with its own mainline DTB.
 maintainer="NotAndrej <notandrej@users.noreply.github.com>"
 pkgname=linux-samsung-jackpotlte
 pkgver=7.3.7
@@ -21,17 +19,17 @@ _kver="$pkgver"
 _owner="NotAndrej"
 _repo="linux-samsung-jackpotlte"
 _commit="main"
-_uni_commit="667b7696e7fbf6921196a16fac4db17c3447f6dc"
+_wrapper_commit="f0fbe9c8c812f15507988153a7ae63fe316c6a66"
 _dtb="exynos/exynos7885-jackpotlte.dtb"
-# S-Boot always loads the boot.img ramdisk here; the end is a window (the cpio
-# trailer terminates it) so the exact initramfs size is not needed at build time.
+_kload="0xA0000000"
 _initrd_start="0x89000000"
 _initrd_end="0x8B000000"
+_cmdline="console=tty0 quiet loglevel=3 splash plymouth.ignore-serial-consoles plymouth.prefer-fbcon vt.global_cursor_default=0 clk_ignore_unused"
 
 source="
 	linux-$_kver.tar.xz::https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$_kver.tar.xz
 	$_repo-$_commit.tar.gz::https://github.com/$_owner/$_repo/archive/$_commit.tar.gz
-	uniLoader-$_uni_commit.tar.gz::https://github.com/ivoszbg/uniLoader/archive/$_uni_commit.tar.gz
+	minimal_sboot_wrapper-$_wrapper_commit.tar.gz::https://github.com/VDavid003/minimal_sboot_wrapper/archive/$_wrapper_commit.tar.gz
 "
 builddir="$srcdir/linux-$_kver"
 
@@ -58,7 +56,6 @@ build() {
 }
 
 package() {
-	_tree="$srcdir/$_repo-$_commit"
 	mkdir -p "$pkgdir"/boot "$pkgdir"/usr
 
 	make ARCH="$_carch" \
@@ -72,30 +69,24 @@ package() {
 	install -Dm644 include/config/kernel.release \
 		"$pkgdir"/usr/share/kernel/"$_flavor"/kernel.release
 
-	# uniLoader chainload: embeds Image + our DTB, ignores S-Boot's DTB/cmdline,
-	# and starts the kernel from PAYLOAD_ENTRY. The ramdisk is the one S-Boot
-	# loads at $_initrd_start, so it is not embedded (RAMDISK_NO_COPY) and the
-	# boot.img stays inside the 32 MiB BOOT partition.
-	_uni="$srcdir/uniLoader-$_uni_commit"
-	cp "$_tree/uniloader/uniLoader-jackpotlte.patch" "$_uni"/
+	# Chainload wrapper: embeds Image + our DTB, ignores S-Boot's DTB/cmdline
+	# and starts the kernel from KERNEL_LOAD. boot-deploy then only needs to
+	# pack this as the boot kernel with the initramfs as the ramdisk.
+	_w="$srcdir/minimal_sboot_wrapper-$_wrapper_commit"
+	cp "$srcdir/$_repo-$_commit/mainline/patches/sboot-wrapper.patch" "$_w"/
 	(
-		cd "$_uni"
-		unset CFLAGS CXXFLAGS LDFLAGS
-		patch -p1 --forward --no-backup-if-mismatch < uniLoader-jackpotlte.patch
-		mkdir -p blob
-		cp "$builddir/arch/$_carch/boot/Image" blob/Image
-		cp "$builddir/arch/$_carch/boot/dts/$_dtb" blob/dtb
-		# make(1) only stats this for the fixed initrd window; it is not packed
-		head -c $((_initrd_end - _initrd_start)) /dev/zero > blob/ramdisk
-		sed -i "s|^CONFIG_RAMDISK_ENTRY=.*|CONFIG_RAMDISK_ENTRY=$_initrd_start|" \
-			configs/jackpotlte_defconfig
-		grep -q '^CONFIG_RAMDISK_NO_COPY=y' configs/jackpotlte_defconfig \
-			|| echo 'CONFIG_RAMDISK_NO_COPY=y' >> configs/jackpotlte_defconfig
-		make ARCH=aarch64 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-alpine-linux-musl-}" clean || :
-		make ARCH=aarch64 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-alpine-linux-musl-}" jackpotlte_defconfig
-		make ARCH=aarch64 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-alpine-linux-musl-}" -j"$(nproc)"
+		cd "$_w"
+		patch -p1 --forward --no-backup-if-mismatch < sboot-wrapper.patch
+		make \
+			CCPREFIX="${CROSS_COMPILE:-aarch64-linux-gnu-}" \
+			KERNEL_PATH="$builddir/arch/$_carch/boot/Image" \
+			DTB_PATH="$builddir/arch/$_carch/boot/dts/$_dtb" \
+			CMDLINE="$_cmdline" \
+			KERNEL_LOAD="$_kload" \
+			INITRD_START="$_initrd_start" \
+			INITRD_END="$_initrd_end"
 	)
-	install -Dm644 "$_uni/uniLoader" "$pkgdir"/boot/vmlinuz
+	install -Dm644 "$_w/wrapped_kernel" "$pkgdir"/boot/vmlinuz
 }
 
 sha512sums=""

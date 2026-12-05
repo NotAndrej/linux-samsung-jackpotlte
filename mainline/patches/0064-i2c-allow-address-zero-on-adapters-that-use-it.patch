@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OpenCode <opencode@localhost>
+Subject: [PATCH] i2c: allow address 0x00 on adapters that use it
+
+The Samsung SPEEDY bus of the Galaxy A8 (2018) puts the S2MPU08 PMIC on
+device 0, which the 7-bit address check rejected as the general call
+address. Add an adapter quirk for buses where address 0x00 is a real
+device and set it on the Exynos SPEEDY adapter.
+---
+--- a/include/linux/i2c.h
++++ b/include/linux/i2c.h
+@@ -725,6 +725,9 @@
+ #define I2C_AQ_NO_ZERO_LEN		(I2C_AQ_NO_ZERO_LEN_READ | I2C_AQ_NO_ZERO_LEN_WRITE)
+ /* adapter cannot do repeated START */
+ #define I2C_AQ_NO_REP_START		BIT(7)
++/* address 0x00 is a real device (e.g. Samsung SPEEDY device 0), not the
++ * general call address */
++#define I2C_AQ_ZERO_ADDR		BIT(8)
+ 
+ /*
+  * i2c_adapter is the structure used to identify a physical i2c bus along
+--- a/drivers/i2c/i2c-core-base.c
++++ b/drivers/i2c/i2c-core-base.c
+@@ -749,15 +749,20 @@
+ 
+ /* This is a permissive address validity check, I2C address map constraints
+  * are purposely not enforced, except for the general call address. */
+-static int i2c_check_addr_validity(unsigned int addr, unsigned short flags)
++static int i2c_check_addr_validity(struct i2c_adapter *adap,
++				   unsigned int addr, unsigned short flags)
+ {
+ 	if (flags & I2C_CLIENT_TEN) {
+ 		/* 10-bit address, all values are valid */
+ 		if (addr > 0x3ff)
+ 			return -EINVAL;
+ 	} else {
+-		/* 7-bit address, reject the general call address */
+-		if (addr == 0x00 || addr > 0x7f)
++		/* 7-bit address, reject the general call address unless the
++		 * adapter uses it as a device address */
++		if (addr == 0x00 && !(adap->quirks &&
++				      (adap->quirks->flags & I2C_AQ_ZERO_ADDR)))
++			return -EINVAL;
++		if (addr > 0x7f)
+ 			return -EINVAL;
+ 	}
+ 	return 0;
+@@ -982,7 +987,7 @@
+ 
+ 	strscpy(client->name, info->type, sizeof(client->name));
+ 
+-	status = i2c_check_addr_validity(client->addr, client->flags);
++	status = i2c_check_addr_validity(adap, client->addr, client->flags);
+ 	if (status) {
+ 		dev_err(&adap->dev, "Invalid %d-bit I2C address 0x%02hx\n",
+ 			client->flags & I2C_CLIENT_TEN ? 10 : 7, client->addr);
+--- a/drivers/i2c/busses/i2c-exynos-speedy.c
++++ b/drivers/i2c/busses/i2c-exynos-speedy.c
+@@ -395,7 +395,7 @@
+ };
+ 
+ static const struct i2c_adapter_quirks exynos_speedy_quirks = {
+-	.flags = I2C_AQ_COMB_WRITE_THEN_READ,
++	.flags = I2C_AQ_COMB_WRITE_THEN_READ | I2C_AQ_ZERO_ADDR,
+ 	.max_comb_1st_msg_len = 1,
+ };
+ 

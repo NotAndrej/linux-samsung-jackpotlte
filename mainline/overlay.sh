@@ -183,3 +183,58 @@ CHGMAKE="$K/drivers/power/supply/Makefile"
 grep -q 'CHARGER_S2MU004' "$CHGMAKE" || printf '%s\n' \
 	'obj-$(CONFIG_CHARGER_S2MU004)	+= s2mu004-charger.o' >> "$CHGMAKE"
 cp "$M/src/s2mu005-battery.c" "$K/drivers/power/supply/s2mu005-battery.c"
+
+# Thermistors: the AP (ADC ch0) and Wi-Fi (ADC ch6) NTCs report through a
+# small hwmon driver that interpolates the vendor adc/temp tables from the DT.
+cp "$M/src/sec-thermistor.c" "$K/drivers/hwmon/sec-thermistor.c"
+HWKCONFIG="$K/drivers/hwmon/Kconfig"
+grep -q 'SENSORS_SEC_THERMISTOR' "$HWKCONFIG" || sed -i '/^config SENSORS_NTC_THERMISTOR/i\
+config SENSORS_SEC_THERMISTOR\
+\ttristate "Samsung thermistors with DT ADC/temperature tables"\
+\tdepends on IIO\
+\thelp\
+\t  Thermistors described by ADC value/temperature lookup tables in\
+\t  the device tree and read through an IIO ADC channel, as on Samsung\
+\t  phones.\
+\n' "$HWKCONFIG"
+HWMAKE="$K/drivers/hwmon/Makefile"
+grep -q 'SENSORS_SEC_THERMISTOR' "$HWMAKE" || sed -i '/SENSORS_NTC_THERMISTOR/a obj-$(CONFIG_SENSORS_SEC_THERMISTOR)\t+= sec-thermistor.o' "$HWMAKE"
+
+# Grip sensor: Abov A96T3X6 on i2c_5, one EV_REL/REL_MISC input device. The
+# chip runs its own firmware; the vendor update blob is not needed to use it.
+cp "$M/src/a96t3x6.c" "$K/drivers/input/misc/a96t3x6.c"
+GRIPKCONFIG="$K/drivers/input/misc/Kconfig"
+grep -q 'INPUT_A96T3X6' "$GRIPKCONFIG" || sed -i '$i\
+config INPUT_A96T3X6\
+\ttristate "Abov A96T3X6 grip sensor"\
+\tdepends on I2C\
+\tselect REGMAP_I2C\
+\thelp\
+\t  Say Y here to enable the Abov A96T3X6 capacitive grip (SAR)\
+\t  sensor found on the sides of the Samsung Galaxy A8 (2018). It\
+\t  reports grip and release as EV_REL/REL_MISC 1 and 2.\
+' "$GRIPKCONFIG"
+GRIPMAKE="$K/drivers/input/misc/Makefile"
+grep -q 'INPUT_A96T3X6' "$GRIPMAKE" || printf '%s\n' \
+	'obj-$(CONFIG_INPUT_A96T3X6)	+= a96t3x6.o' >> "$GRIPMAKE"
+
+# Second front camera: the 8 MP SK Hynix SR846 on HSI2C3/CSIS2.  The SoC-level
+# HSI2C3, CSIS2 and the CIS_CLK2 pin function are added by the board DT
+# (patches 0047/0048/0051 only carry HSI2C0-2 and CSIS0/1).
+cp "$M/src/sr846.c" "$K/drivers/media/i2c/sr846.c"
+cp "$M/dts/exynos7885-jackpotlte-sr846.dtsi" \
+	"$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte-sr846.dtsi"
+
+grep -q 'VIDEO_SR846' "$CAMKCONFIG" || sed -i '/^config VIDEO_S5K5E9/i\
+config VIDEO_SR846\
+\ttristate "SK Hynix SR846 sensor support"\
+\tselect V4L2_CCI_I2C\
+\thelp\
+\t  This is a V4L2 sensor driver for the SK Hynix SR846 8MP raw\
+\t  camera sensor, the second front camera of the Galaxy A8 (2018).\
+\n' "$CAMKCONFIG"
+
+grep -q 'CONFIG_VIDEO_SR846' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K5E9/a obj-$(CONFIG_VIDEO_SR846)\t+= sr846.o' "$CAMMAKE"
+
+SR846INC='#include "exynos7885-jackpotlte-sr846.dtsi"'
+grep -qF "$SR846INC" "$DTS" || printf '\n%s\n' "$SR846INC" >> "$DTS"

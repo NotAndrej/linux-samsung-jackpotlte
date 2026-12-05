@@ -16,8 +16,9 @@
  * The one hall/cover switch is a plain GPIO (gpa0-3) and is exposed through
  * gpio-keys as an input switch, which mainline supports directly.
  *
- * The grip sensor (Abov A96T3X6) hangs on i2c_5 @0x20. Mainline has no driver
- * for it; the node is left here so a driver can bind.
+ * The grip sensor (Abov A96T3X6) hangs on i2c_5 @0x20; the a96t3x6 input
+ * driver reports grip/release as EV_REL/REL_MISC. Its own firmware runs from
+ * the chip's flash, the vendor update image is not needed to use it.
  */
 
 #include <dt-bindings/clock/exynos7885.h>
@@ -29,6 +30,26 @@
 
 /* --- cover/hall switch (gpa0-3), reported as a lid switch --- */
 / {
+	/* fixed 1.8 V ADC reference, on in S-Boot and in the vendor tree */
+	vdd_adc: regulator-adc-vdd {
+		compatible = "regulator-fixed";
+		regulator-name = "vdd_adc";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+	};
+
+	/* grip sensor 2.8 V rail, switched by its LDO enable (gpg2-5) */
+	grip_vdd: regulator-grip-vdd {
+		compatible = "regulator-fixed";
+		regulator-name = "grip_vdd";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		gpio = <&gpg2 5 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		startup-delay-us = <1000>;
+	};
+
 	gpio-keys {
 		hall-switch {
 			label = "Hall";
@@ -54,6 +75,12 @@
 		samsung,pins = "gpa1-3";	/* mcu_int2, hub -> AP handshake */
 		samsung,pin-function = <EXYNOS_PIN_FUNC_INPUT>;
 		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
+	};
+
+	grip_irq: grip-irq-pins {
+		samsung,pins = "gpa2-7";	/* grip INT, active low */
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
 	};
 };
 
@@ -116,7 +143,7 @@
 	};
 };
 
-/* --- grip sensor (Abov A96T3X6) on i2c_5, no mainline driver yet --- */
+/* --- grip sensor (Abov A96T3X6) on i2c_5 --- */
 &i2c_5 {
 	status = "okay";
 	clock-frequency = <400000>;
@@ -125,6 +152,43 @@
 		compatible = "abov,a96t3x6";
 		reg = <0x20>;
 		interrupt-parent = <&gpa2>;
-		interrupts = <7 IRQ_TYPE_EDGE_FALLING>;
+		interrupts = <7 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&grip_irq>;
+		vdd-supply = <&grip_vdd>;
+	};
+};
+
+/*
+ * AP and Wi-Fi thermistors on ADC channels 0 and 6. The lookup tables are
+ * the vendor ones (ADC code -> tenths of a degree Celsius); the driver
+ * interpolates between the points the same way.
+ */
+&adc {
+	vdd-supply = <&vdd_adc>;
+	status = "okay";
+};
+
+/ {
+	thermistor_ap: thermistor@0 {
+		compatible = "samsung,sec-ap-thermistor";
+		adc_array = <235 308 378 395 467 568 603 648 698 764
+			     908 1066 1170 1242 1327 1430 1633 1830 2061 2282
+			     2409 2500 2584 2697 2880 3069 3213 3337 3447>;
+		temp_array = <900 850 800 750 700 650 620 600 580 550
+			      500 450 420 400 380 350 300 250 200 150
+			      120 100 80 50 0 (-50) (-100) (-150) (-200)>;
+		io-channels = <&adc 0>;
+	};
+
+	thermistor_wifi: thermistor@6 {
+		compatible = "samsung,sec-wf-thermistor";
+		adc_array = <235 308 378 395 467 568 603 648 698 764
+			     908 1066 1170 1242 1327 1430 1633 1830 2061 2282
+			     2409 2500 2584 2697 2880 3069 3213 3337 3447>;
+		temp_array = <900 850 800 750 700 650 620 600 580 550
+			      500 450 420 400 380 350 300 250 200 150
+			      120 100 80 50 0 (-50) (-100) (-150) (-200)>;
+		io-channels = <&adc 6>;
 	};
 };

@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OpenCode <opencode@localhost>
+Subject: [PATCH] clk: samsung: exynos7885: add the CMU_CORE WRAP_ADC gate
+
+The ADC functional clock is the WRAP_ADC_IF PCLK gate at CMU_CORE
+0x2178, whose register offset comes from the downstream SFR table.
+---
+--- a/drivers/clk/samsung/clk-exynos7885.c
++++ b/drivers/clk/samsung/clk-exynos7885.c
+@@ -17,7 +17,7 @@
+ 
+ /* NOTE: Must be equal to the last clock ID increased by one */
+ #define CLKS_NR_TOP			(CLK_DOUT_CIS_CLK2 + 1)
+-#define CLKS_NR_CORE			(CLK_GOUT_TREX_P_CORE_PCLK_P_CORE + 1)
++#define CLKS_NR_CORE			(CLK_GOUT_WRAP_ADC_PCLK + 1)
+ #define CLKS_NR_PERI			(CLK_GOUT_WDT1_PCLK + 1)
+ #define CLKS_NR_FSYS			(CLK_FSYS_USB30DRD_REF_CLK + 1)
+ #define CLKS_NR_DISPAUD			(CLK_GOUT_PPMU_ABOX_PCLK + 1)
+@@ -659,6 +659,7 @@
+ #define CLK_CON_GAT_GOUT_CORE_TREX_P_CORE_CCLK_P_CORE	0x216c
+ #define CLK_CON_GAT_GOUT_CORE_TREX_P_CORE_PCLK		0x2170
+ #define CLK_CON_GAT_GOUT_CORE_TREX_P_CORE_PCLK_P_CORE	0x2174
++#define CLK_CON_GAT_GOUT_CORE_WRAP_ADC_PCLK		0x2178
+ 
+ static const unsigned long core_clk_regs[] __initconst = {
+ 	PLL_CON0_MUX_CLKCMU_CORE_BUS_USER,
+@@ -675,6 +676,7 @@
+ 	CLK_CON_GAT_GOUT_CORE_TREX_P_CORE_CCLK_P_CORE,
+ 	CLK_CON_GAT_GOUT_CORE_TREX_P_CORE_PCLK,
+ 	CLK_CON_GAT_GOUT_CORE_TREX_P_CORE_PCLK_P_CORE,
++	CLK_CON_GAT_GOUT_CORE_WRAP_ADC_PCLK,
+ };
+ 
+ /* List of parent clocks for Muxes in CMU_CORE */
+@@ -727,6 +729,8 @@
+ 	GATE(CLK_GOUT_TREX_P_CORE_PCLK_P_CORE, "gout_trex_p_core_pclk_p_core",
+ 	     "dout_core_busp", CLK_CON_GAT_GOUT_CORE_TREX_P_CORE_PCLK_P_CORE, 21,
+ 	     CLK_IS_CRITICAL, 0),
++	GATE(CLK_GOUT_WRAP_ADC_PCLK, "gout_wrap_adc_pclk", "dout_core_busp",
++	     CLK_CON_GAT_GOUT_CORE_WRAP_ADC_PCLK, 21, 0, 0),
+ };
+ 
+ static const struct samsung_cmu_info core_cmu_info __initconst = {
+--- a/include/dt-bindings/clock/exynos7885.h
++++ b/include/dt-bindings/clock/exynos7885.h
+@@ -99,6 +99,7 @@
+ #define CLK_GOUT_TREX_P_CORE_CCLK_P_CORE	12
+ #define CLK_GOUT_TREX_P_CORE_PCLK		13
+ #define CLK_GOUT_TREX_P_CORE_PCLK_P_CORE	14
++#define CLK_GOUT_WRAP_ADC_PCLK			15
+ 
+ /* CMU_PERI */
+ #define CLK_MOUT_PERI_BUS_USER		1

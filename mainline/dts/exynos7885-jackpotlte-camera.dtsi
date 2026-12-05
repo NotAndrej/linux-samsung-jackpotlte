@@ -139,6 +139,7 @@
 		reset-gpios = <&gpf3 2 GPIO_ACTIVE_LOW>;
 		vddd-supply = <&cam_vdd>;
 		vddio-supply = <&cam_vddio>;
+		lens-focus = <&ak7372>;
 		orientation = <1>;	/* back */
 		rotation = <90>;
 
@@ -149,5 +150,42 @@
 				link-frequencies = /bits/ 64 <721500000 676000000>;
 			};
 		};
+	};
+};
+/*
+ * Autofocus and calibration EEPROMs of the rear/front camera modules.
+ * HSI2C2 is the camera module bus (gpc1-4/5): the AK7372 VCM of the rear
+ * lens at 0x0c and the two calibration EEPROMs. Both EEPROMs are 16 KiB
+ * (24c128): the rear module stores 10 KiB of calibration, the front one up
+ * to 16 KiB. They are called out read-only; the calibration layout is the
+ * vendor FIMC-IS one, but the raw bytes are readable through nvmem.
+ */
+&hsi2c_2 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	ak7372: lens@c {
+		compatible = "asahi-kasei,ak7372";
+		reg = <0x0c>;
+		vdd-supply = <&cam_afvdd>;	/* 2.8 V AF motor */
+		vio-supply = <&cam_vddio>;	/* 1.8 V I/O */
+	};
+
+	rear_eeprom: eeprom@50 {
+		compatible = "atmel,24c128";
+		reg = <0x50>;
+		pagesize = <64>;
+		read-only;
+		label = "rear-cal";
+		vcc-supply = <&cam_vddio>;
+	};
+
+	front_eeprom: eeprom@51 {
+		compatible = "atmel,24c128";
+		reg = <0x51>;
+		pagesize = <64>;
+		read-only;
+		label = "front-cal";
+		vcc-supply = <&cam_vddio>;
 	};
 };

@@ -710,3 +710,20 @@ CONFIG_MFD_CORE=y
 # the notification daemon uses the kernel timer trigger for blinking
 CONFIG_LEDS_TRIGGERS=y
 CONFIG_LEDS_TRIGGER_TIMER=y
+
+# --- Holy List: autofocus, camera EEPROMs, thermistors, grip sensor ---
+# AK7372 VCM of the rear camera (HSI2C2 0x0c); reuses the AK7375 driver
+CONFIG_VIDEO_AK7375=y
+# rear/front calibration EEPROMs (24c128) through nvmem/at24, read-only
+CONFIG_NVMEM=y
+CONFIG_EEPROM_AT24=y
+# Exynos 7885 ADC (v3) + the AP/Wi-Fi thermistor hwmon consumers
+CONFIG_EXYNOS_ADC=y
+CONFIG_HWMON=y
+CONFIG_SENSORS_SEC_THERMISTOR=y
+# Abov A96T3X6 grip sensor on i2c_5
+CONFIG_INPUT_A96T3X6=y
+
+# Second front camera (8 MP SK Hynix SR846 on HSI2C3/CSIS2)
+CONFIG_VIDEO_SR846=y
+CONFIG_NVMEM_SYSFS=y

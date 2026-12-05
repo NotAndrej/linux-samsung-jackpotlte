@@ -23,10 +23,10 @@
 &speedy {
 	status = "okay";
 
-	/* PMIC block (SPEEDY device 1); the RTC block is device 2. */
-	pmic@1 {
+	/* PMIC block (SPEEDY device 0, as in the downstream A8 DT) */
+	pmic@0 {
 		compatible = "samsung,s2mpu08-pmic";
-		reg = <0x1>;
+		reg = <0x0>;
 
 		regulators {
 			/*

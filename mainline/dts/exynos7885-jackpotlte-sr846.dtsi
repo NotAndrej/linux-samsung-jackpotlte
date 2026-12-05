@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Samsung Galaxy A8 (2018): the second (8 MP) front camera, an SK Hynix
+ * SR846 on HSI2C3 with its 26 MHz master clock CIS_CLK2 on gpc0-2 and the
+ * CSIS2 receiver.  mainline/exynos7885.dtsi (patches 0047/0048/0051) only
+ * carries HSI2C0-2 and CSIS0/1, so HSI2C3, CSIS2 and the CIS_CLK2 pin
+ * function are added here.  The FCAM2 "all LDOs" rail (gpp0-1) that powers
+ * the sensor is the cam_vtcore fixed regulator of the shared camera DT.
+ */
+
+#include <dt-bindings/clock/exynos7885.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+
+/ {
+	aliases {
+		csis2 = &csis2;
+	};
+};
+
+/* CIS_CLK2: gpc0-2 as the 26 MHz master clock */
+&pinctrl_top {
+	cis_clk2: cis-clk2-pins {
+		samsung,pins = "gpc0-2";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <EXYNOS5420_PIN_DRV_LV3>;
+	};
+};
+
+&soc {
+	hsi2c_3: i2c@138d0000 {
+		compatible = "samsung,exynos7-hsi2c";
+		reg = <0x138d0000 0x1000>;
+		interrupts = <GIC_SPI 260 IRQ_TYPE_LEVEL_HIGH>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&hs_i2c3_bus>;
+		clocks = <&cmu_peri CLK_GOUT_HSI2C3_PCLK>;
+		clock-names = "hsi2c";
+		status = "disabled";
+	};
+
+	/* shares the CSIS DMA block at 0x14440000, like CSIS0/1 */
+	csis2: csis@14420000 {
+		compatible = "samsung,exynos7885-csis";
+		reg = <0x14420000 0x2000>, <0x14440000 0x100>;
+		interrupts = <GIC_SPI 299 IRQ_TYPE_LEVEL_HIGH>;
+		samsung,phy-isolation = <&pmu_system_controller 0x67c>;
+		samsung,phy-reset = <&sysreg_cam 0x840 24>;
+		status = "disabled";
+	};
+};
+
+/* second front camera receiver */
+&csis2 {
+	samsung,csis-hs-settle = <19>;
+	status = "okay";
+
+	port {
+		csis2_in: endpoint {
+			remote-endpoint = <&sr846_out>;
+			data-lanes = <1 2 3 4>;
+		};
+	};
+};
+
+&hsi2c_3 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	/* second front camera, 8 MP, 0x21 (7-bit) */
+	front2_camera: camera@21 {
+		compatible = "samsung,sr846";
+		reg = <0x21>;
+		clocks = <&cmu_top CLK_DOUT_CIS_CLK2>;
+		assigned-clocks = <&cmu_top CLK_MOUT_CIS_CLK2>,
+				  <&cmu_top CLK_DOUT_CIS_CLK2>;
+		assigned-clock-parents = <&oscclk>, <0>;
+		assigned-clock-rates = <0>, <26000000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cis_clk2>;
+		reset-gpios = <&gpf3 1 GPIO_ACTIVE_LOW>;
+		vdd-supply = <&cam_vtcore>;
+		orientation = <0>;	/* front */
+		rotation = <90>;
+
+		port {
+			sr846_out: endpoint {
+				remote-endpoint = <&csis2_in>;
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <372000000>;
+			};
+		};
+	};
+};

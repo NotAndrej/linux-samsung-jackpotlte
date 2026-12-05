@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OpenCode <opencode@localhost>
+Subject: [PATCH] arm64: dts: exynos7885: add the ADC controller
+
+The SoC has a 12-channel v3 ADC at 0x120a0000 (SPI 60). Leave it
+disabled; boards enable it and supply vdd.
+---
+--- a/arch/arm64/boot/dts/exynos/exynos7885.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7885.dtsi
+@@ -557,6 +557,21 @@
+ 				      "dout_core_g3d";
+ 		};
+ 
++		/*
++		 * ADC: 12-bit, 12 channels, V3 register layout (result at 0x08).
++		 * Used by the AP and Wi-Fi thermistors; the functional clock is
++		 * the CMU_CORE WRAP_ADC_IF gate.
++		 */
++		adc: adc@120a0000 {
++			compatible = "samsung,exynos-adc-v3";
++			reg = <0x120a0000 0x100>;
++			interrupts = <GIC_SPI 60 IRQ_TYPE_LEVEL_HIGH>;
++			#io-channel-cells = <1>;
++			clocks = <&cmu_core CLK_GOUT_WRAP_ADC_PCLK>;
++			clock-names = "adc";
++			status = "disabled";
++		};
++
+ 		cmu_top: clock-controller@12060000 {
+ 			compatible = "samsung,exynos7885-cmu-top";
+ 			reg = <0x12060000 0x8000>;

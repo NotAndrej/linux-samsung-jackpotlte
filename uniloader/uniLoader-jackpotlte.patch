@@ -1,0 +1,90 @@
+diff --git a/include/lib/simplefb.h b/include/lib/simplefb.h
+index cc33688..0cf4122 100644
+--- a/include/lib/simplefb.h
++++ b/include/lib/simplefb.h
+@@ -43,6 +43,9 @@ extern void __simplefb_raw_print(const char *text, int text_x, int text_y,
+ 
+ int get_font_scale_factor(void);
+ 
++/* Print the boot art at the largest integer scale that fits the panel width. */
++void simplefb_banner(const char *art);
++
+ typedef struct _font_params {
+ 	int width;
+ 	int height;
+diff --git a/lib/simplefb/simplefb.c b/lib/simplefb/simplefb.c
+index 4195aba..ac3b821 100644
+--- a/lib/simplefb/simplefb.c
++++ b/lib/simplefb/simplefb.c
+@@ -172,6 +172,40 @@ void __simplefb_raw_print(const char *text, int text_x, int text_y,
+ 	last_y = current_y;
+ }
+ 
++void simplefb_banner(const char *art)
++{
++	static const color c = { 255, 192, 0, 255 };
++	int maxlen = 0, len = 0, s, saved;
++
++	if (!fb_info || !art)
++		return;
++
++	/* longest line, in characters */
++	for (const char *p = art; ; p++) {
++		if (*p == '\n' || *p == '\0') {
++			if (len > maxlen)
++				maxlen = len;
++			len = 0;
++			if (*p == '\0')
++				break;
++		} else {
++			len++;
++		}
++	}
++	if (!maxlen)
++		return;
++
++	/* largest integer scale whose line still fits the panel width */
++	s = fb_info->width / (FONTW * maxlen);
++	if (s < 1)
++		s = 1;
++
++	saved = fb_info->scale_f;
++	fb_info->scale_f = s;
++	__simplefb_raw_print(art, 0, FB_TEXT_TOP_PADDING, c);
++	fb_info->scale_f = saved;
++}
++
+ static const color level_color[] = {
+ 	[KERN_EMERG]	= {255,   0,   0, 255},
+ 	[KERN_ALERT]	= {255, 165,   0, 255},
+diff --git a/main/main.c b/main/main.c
+index 579def3..a24b289 100644
+--- a/main/main.c
++++ b/main/main.c
+@@ -6,6 +6,7 @@
+ #include <board.h>
+ #include <drivers/framework.h>
+ #include <lib/console.h>
++#include <lib/simplefb.h>
+ #include <main/boot.h>
+ #include <main/main.h>
+ #include <lib/debug.h>
+@@ -14,12 +15,12 @@ extern struct board_data board_ops;
+ 
+ static void print_splash(void)
+ {
+-	printk(KERN_INFO, "             .__.____                     .___\n");
+-	printk(KERN_INFO, " __ __  ____ |__|    |    _________     __| _/___________\n");
+-	printk(KERN_INFO, "|  |  \\/    \\|  |    |   /  _ \\__  \\   / __ |/ __ \\_  __\\\n");
+-	printk(KERN_INFO, "|  |  /   |  \\  |    |__(  <_> ) __ \\_/ /_/ \\  ___/|  |\\/\n");
+-	printk(KERN_INFO, "|____/|___|  /__|_______ \\____(____  /\\____ |\\___  >__|\n");
+-	printk(KERN_INFO, "           \\/           \\/         \\/      \\/    \\/\n");
++	simplefb_banner("             .__.____                     .___\n"
++			" __ __  ____ |__|    |    _________     __| _/___________\n"
++			"|  |  \\/    \\|  |    |   /  _ \\__  \\   / __ |/ __ \\_  __\\\n"
++			"|  |  /   |  \\  |    |__(  <_> ) __ \\_/ /_/ \\  ___/|  |\\/\n"
++			"|____/|___|  /__|_______ \\____(____  /\\____ |\\___  >__|\n"
++			"           \\/           \\/         \\/      \\/    \\/\n");
+ 
+ 	printk(KERN_INFO, "passed board initialization\n");
+ 	printk(KERN_INFO, "welcome to uniLoader %s on %s\n", VER_TAG, board_ops.name);

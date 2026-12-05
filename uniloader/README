@@ -1,0 +1,30 @@
+uniLoader BOOT image for samsung-jackpotlte
+===========================================
+
+uniLoader (https://github.com/ivoszbg/uniLoader) replaces the minimal S-Boot
+wrapper as the BOOT-partition payload. It draws an on-screen console (the
+[INFO] boot log on the panel, useful while bringing up the kernel) and loads
+the arm64 Image via its header, so the kernel is not capped at the wrapper's
+fixed 32 MiB copy.
+
+uniLoader already ships board/samsung/board-jackpotlte.c and
+configs/jackpotlte_defconfig. Our change (uniLoader-jackpotlte.patch) renders
+the boot art at the largest integer scale that fits the 1080-wide panel, so
+the logo does not wrap.
+
+Build
+-----
+    uniloader/build-boot.sh
+
+Inputs default to a kernel built from mainline/ (src/linux-7.3), the
+jackpotlte dtb, and alpine/out/initrd.cpio.gz; override with IMAGE, DTB,
+INITRAMFS, OUT. The script clones uniLoader at the pinned commit, applies the
+patch, embeds Image/dtb/initramfs and wraps the result with mkbootimg. It
+fails if the image does not fit the 32 MiB BOOT partition.
+
+Flash BOOT only
+---------------
+    fastboot flash BOOT out/boot-uniloader.img     # recovery fastbootd
+    heimdall flash --BOOT out/boot-uniloader.img   # Download mode
+
+Only BOOT is written; USERDATA carries the root (see scripts/build-recovery-zip.sh).

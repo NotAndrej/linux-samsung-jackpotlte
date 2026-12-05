@@ -1,0 +1,32 @@
+samsung-jackpotlte: mainline Linux + Nura (postmarketOS)
+========================================================
+
+Mainline Linux port for the Samsung Galaxy A8 2018 (jackpotlte, Exynos 7885)
+and a flashable Nura/postmarketOS image on top of it.
+
+Layout
+------
+  mainline/   kernel patches, config fragment (pmOS kconfigcheck "community"),
+              the DECON KMS driver and the S6SY761 touch driver
+  aports/     postmarketOS packages: device-samsung-jackpotlte,
+              linux-samsung-jackpotlte, firmware-samsung-jackpotlte, and a
+              postmarketos-android-recovery-installer fix (BOOT partlabel)
+  alpine/     bare-Alpine boot image (initramfs + make-boot.sh)
+  uniloader/  BOOT loader build (build-boot.sh + uniLoader patch)
+  scripts/    build-recovery-zip.sh (full flashable zip via pmbootstrap)
+  firmware/   vendor blobs pulled from the VENDOR partition
+
+Build the flashable image
+-------------------------
+  # rootfs + recovery zip (root, qemu-user-static; see scripts/)
+  pkexec scripts/build-recovery-zip.sh
+
+  # BOOT image (uniLoader, kernel + dtb + initramfs embedded)
+  uniloader/build-boot.sh
+
+Flash (only BOOT and USERDATA are ever written)
+-----------------------------------------------
+  fastboot flash BOOT out/boot-uniloader.img     # recovery fastbootd
+  adb sideload pmos-samsung-jackpotlte.zip       # recovery; writes USERDATA
+
+Kernel details are in mainline/README.md.

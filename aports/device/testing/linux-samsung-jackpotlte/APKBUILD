@@ -27,7 +27,7 @@ _initrd_end="0x8B000000"
 _cmdline="console=tty0 loglevel=4 clk_ignore_unused"
 
 source="
-	linux-$_kver.tar.gz::https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$_kver.tar.xz
+	linux-$_kver.tar.xz::https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$_kver.tar.xz
 	$_repo-$_commit.tar.gz::https://github.com/$_owner/$_repo/archive/$_commit.tar.gz
 	minimal_sboot_wrapper-$_wrapper_commit.tar.gz::https://github.com/VDavid003/minimal_sboot_wrapper/archive/$_wrapper_commit.tar.gz
 "

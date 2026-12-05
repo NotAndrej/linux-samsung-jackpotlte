@@ -22,6 +22,10 @@
 
 	abox_gic: abox-gic@14af0000 {
 		compatible = "samsung,abox_gic";
+		/* Calliope DSP bring-up is incomplete: probing it faults on the
+		 * SysMMU (DSP fetches at 0x0) and soft-locks the CPU on the IPC,
+		 * which panics. Keep the subsystem off until it is fixed. */
+		status = "disabled";
 		reg = <0x0 0x14af1000 0x1000>, <0x0 0x14af2000 0x1004>;
 		reg-names = "gicd", "gicc";
 		interrupts = <GIC_SPI 119 IRQ_TYPE_LEVEL_HIGH>;
@@ -29,6 +33,7 @@
 
 	abox: abox@14a50000 {
 		compatible = "samsung,abox";
+		status = "disabled";
 		sound-name-prefix = "ABOX";
 		reg = <0x0 0x14a50000 0x10000>, <0x0 0x14820000 0x10000>,
 		      <0x0 0x14b00000 0x28000>;

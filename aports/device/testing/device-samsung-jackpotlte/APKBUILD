@@ -10,7 +10,7 @@ arch="aarch64"
 options="!check !archcheck pmb:kconfigcheck-community"
 depends="postmarketos-base linux-samsung-jackpotlte mkbootimg"
 makedepends="devicepkg-dev"
-source="deviceinfo"
+source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service"
 subpackages="$pkgname-nonfree-firmware:nonfree_firmware"
 
 build() {
@@ -19,6 +19,13 @@ build() {
 
 package() {
 	devicepkg_package $startdir $pkgname
+	install -Dm755 "$startdir/jackpotlte-tune.sh" \
+		"$pkgdir/usr/libexec/jackpotlte-tune"
+	install -Dm644 "$startdir/jackpotlte-tune.service" \
+		"$pkgdir/usr/lib/systemd/system/jackpotlte-tune.service"
+	mkdir -p "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+	ln -s ../jackpotlte-tune.service \
+		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-tune.service"
 }
 
 nonfree_firmware() {
@@ -27,4 +34,8 @@ nonfree_firmware() {
 	mkdir "$subpkgdir"
 }
 
-sha512sums="4f075e230dd29f270d13b37c9b6517e56a7f5ac9764b9876c036ba6da186a131592004d1a64a75efeb0b04a843ccc4177900ef687f59fd81f47b377f4d918a28  deviceinfo"
+sha512sums="
+dc9df17786e67d758c7ea2c99baa90a39014cf0791177b497f919f863d538171e2d297bc4bc749832825103922a38939a4c645a0218c54074d325a5e8c079ca0  deviceinfo
+e76cd9138a6c6191574ec6005f7c45530c737a3c576a443caedd43b0da52f6fb96842a903e1f9c82ca2197ce16d17753bbe2906d6e5440e226d7ed82ab2103e2  jackpotlte-tune.sh
+4578e94cfc195f33821bf5a526a091deda14e50b463f7997aa8178c4dcd70b8526b0eb7b2dda9f261b29d3d0dba9b57756e88e85e88ae223e35ebf444bf531b0  jackpotlte-tune.service
+"

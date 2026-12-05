@@ -1,0 +1,11 @@
+[Unit]
+Description=jackpotlte performance/battery tuning
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/jackpotlte-tune
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

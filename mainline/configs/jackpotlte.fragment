@@ -441,6 +441,7 @@ CONFIG_CHARGER_S2M=y
 # mice, network adapters, sound cards, webcams, serial adapters, Bluetooth
 CONFIG_TYPEC=y
 CONFIG_TYPEC_S2MM005=y
+CONFIG_TYPEC_S2MU004=y
 CONFIG_USB_ROLE_SWITCH=y
 CONFIG_USB=y
 CONFIG_USB_DWC3_DUAL_ROLE=y

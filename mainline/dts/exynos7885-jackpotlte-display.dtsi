@@ -50,28 +50,49 @@
 	/delete-property/ mmc-hs400-enhanced-strobe;
 };
 
-/* USB: dwc3 in peripheral mode for a configfs RNDIS + ACM gadget */
+/* USB: dwc3 role-switched by the S2MU004 CC block; without a cable, a
+ * peripheral so the configfs RNDIS + ACM gadget against a PC still works */
 &usbdrd {
 	status = "okay";
 };
 
 &usbdrd_dwc3 {
 	status = "okay";
-	dr_mode = "peripheral";
+	dr_mode = "otg";
+	usb-role-switch;
+	role-switch-default-mode = "peripheral";
 	phy_type = "utmi";
 	snps,quirk-frame-length-adjustment = <0x20>;
 	snps,dis_u2_susphy_quirk;
 	snps,dis_enblslpm_quirk;
+
+	port {
+		dwc3_hs: endpoint {
+			remote-endpoint = <&s2mu004_cc>;
+		};
+	};
 };
 
 &usbdrd_phy {
 	status = "okay";
 };
 
-/* S2MU004 IF-PMIC / MUIC (USB D+/D- switch) on i2c_1, addr 0x3D */
+/* S2MU004 IF-PMIC / MUIC (USB D+/D- switch, OTG boost) on i2c_1, addr 0x3D */
 &i2c_1 {
 	status = "okay";
 	clock-frequency = <400000>;
+
+	muic@3d {
+		compatible = "samsung,s2mu004-muic";
+		reg = <0x3d>;
+
+		/* VBUS for a device on the port, driven by the CC block */
+		otg_vbus: otg-vbus {
+			regulator-name = "otg-vbus";
+			regulator-min-microvolt = <5100000>;
+			regulator-max-microvolt = <5100000>;
+		};
+	};
 };
 
 /* S2MU004 fuel gauge @0x3B and USB-PD/CC @0x3C on i2c_0 */
@@ -85,6 +106,32 @@
 			     "samsung,s2mu005-fuel-gauge";
 		reg = <0x3b>;
 		interrupts-extended = <&gpa2 4 IRQ_TYPE_EDGE_FALLING>;
+	};
+
+	/* USB-C CC controller; its own firmware watches the CC lines */
+	typec@3c {
+		compatible = "samsung,s2mu004-usbpd";
+		reg = <0x3c>;
+		interrupt-parent = <&gpa2>;
+		interrupts = <3 IRQ_TYPE_EDGE_FALLING>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&usbpd_irq>;
+
+		connector {
+			compatible = "usb-c-connector";
+			label = "USB-C";
+			power-role = "dual";
+			data-role = "dual";
+			try-power-role = "sink";
+			typec-power-opmode = "default";
+			vbus-supply = <&otg_vbus>;
+
+			port {
+				s2mu004_cc: endpoint {
+					remote-endpoint = <&dwc3_hs>;
+				};
+			};
+		};
 	};
 };
 
@@ -117,6 +164,13 @@
 		samsung,pin-pud = <0>;		/* pull none */
 		samsung,pin-drv = <0>;
 	};
+
+	usbpd_irq: usbpd-irq-pins {
+		samsung,pins = "gpa2-3";
+		samsung,pin-function = <0xf>;	/* EINT */
+		samsung,pin-pud = <0>;		/* pull none */
+		samsung,pin-drv = <0>;
+	};
 };
 
 &i2c_4 {
@@ -145,12 +199,35 @@
 	status = "okay";
 };
 
-/* Mali-G71 MP2 on Panfrost. S-Boot leaves the G3D power domain on
- * (G3D_STATUS 0x11c840a4 = 0xf) and PLL_G3D at 343 MHz; the ACPM G3D clock
- * (<&acpm_ipc 4>) reports that rate and drives devfreq via the gpu_opp_table.
- * No power-domains/regulator property: the generic exynos-pd driver has no
- * pd_g3d match, and panfrost treats one power domain / zero supplies as
- * optional. Same enable as gta3xlwifi. */
-&gpu {
-	status = "okay";
+/* Extend the GPU OPPs past the 845 MHz stock point; devfreq scales 343..1100. */
+&gpu_opp_table {
+	opp-1001000000 {
+		opp-hz = /bits/ 64 <1001000000>;
+	};
+	opp-1100000000 {
+		opp-hz = /bits/ 64 <1100000000>;
+	};
+};
+
+/* A73 (cpucl0): 2080 MHz max, 500 MHz floor for battery. */
+&cpucl0_opp_table {
+	opp-500000000 {
+		opp-hz = /bits/ 64 <500000000>;
+	};
+	opp-1872000000 {
+		opp-hz = /bits/ 64 <1872000000>;
+	};
+	opp-1976000000 {
+		opp-hz = /bits/ 64 <1976000000>;
+	};
+	opp-2080000000 {
+		opp-hz = /bits/ 64 <2080000000>;
+	};
+};
+
+/* A53 (cpucl1): 200 MHz floor for battery. */
+&cpucl1_opp_table {
+	opp-200000000 {
+		opp-hz = /bits/ 64 <200000000>;
+	};
 };

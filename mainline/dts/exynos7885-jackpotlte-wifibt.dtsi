@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * SCSC Maxwell (MX140) Wi-Fi/Bluetooth for the Galaxy A8 (2018).
+ *
+ * The WLBT block is the same one the SM-T510 (Exynos 7904) uses: the AP (R4)
+ * and M4 mailboxes at 0x120c0000/0x120e0000 with the MBOX/ALIVE/WDOG
+ * interrupts, a 4 MB MIF window in DRAM at 0xe9000000 that the firmware maps,
+ * and the PMIC LDOs the radio needs. Values from the downstream A8 tree
+ * (exynos7885.dtsi scsc_wifibt, exynos7885-rmem.dtsi wifibt_if).
+ */
+
+/ {
+	reserved-memory {
+		/* MIF shared DRAM, mapped non-cached and non-secure. */
+		wifibt@e9000000 {
+			compatible = "exynos,wifibt_if";
+			reg = <0x0 0xe9000000 0x400000>;
+			no-map;
+		};
+	};
+};
+
+&speedy {
+	status = "okay";
+
+	/* PMIC block (SPEEDY device 1); the RTC block is device 2. */
+	pmic@1 {
+		compatible = "samsung,s2mpu08-pmic";
+		reg = <0x1>;
+
+		regulators {
+			/*
+			 * Always on in the downstream A8 DT; S-Boot leaves
+			 * them off and without them the radio is almost deaf
+			 * (network at -84 dBm, authentication fails).
+			 */
+			ldo33 {
+				regulator-name = "vdd_ldo33";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-always-on;
+			};
+
+			ldo34 {
+				regulator-name = "vdd_ldo34";
+				regulator-min-microvolt = <2850000>;
+				regulator-max-microvolt = <2850000>;
+				regulator-always-on;
+			};
+
+			ldo36 {
+				regulator-name = "vdd_ldo36";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-always-on;
+			};
+
+			ldo37 {
+				regulator-name = "vdd_ldo37";
+				regulator-min-microvolt = <2900000>;
+				regulator-max-microvolt = <2900000>;
+				regulator-always-on;
+			};
+		};
+	};
+};
+
+/ {
+	/* Maxwell WLBT (Wi-Fi/BT) core: mailboxes for the AP (R4) and the M4 */
+	wlbt@120c0000 {
+		compatible = "samsung,scsc_wifibt";
+		reg = <0x0 0x120c0000 0x180>, <0x0 0x120e0000 0x180>;
+		interrupts = <GIC_SPI 57 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 21 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 286 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "MBOX", "ALIVE", "WDOG";
+		samsung,syscon-phandle = <&pmu_system_controller>;
+	};
+};

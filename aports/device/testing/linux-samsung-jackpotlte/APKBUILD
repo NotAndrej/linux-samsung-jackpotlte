@@ -4,7 +4,7 @@
 # cannot load a mainline Image with its own mainline DTB.
 maintainer="NotAndrej <notandrej@users.noreply.github.com>"
 pkgname=linux-samsung-jackpotlte
-pkgver=7.3
+pkgver=7.3.7
 pkgrel=0
 pkgdesc="Mainline Linux for the Samsung Galaxy A8 2018 (jackpotlte)"
 arch="aarch64"

@@ -51,6 +51,17 @@ cp -r "$T"/aports/device/testing/device-samsung-jackpotlte \
 rm -rf "$PMAPORTS"/main/postmarketos-android-recovery-installer
 cp -r "$T"/aports/main/postmarketos-android-recovery-installer "$PMAPORTS"/main/
 
+# track the latest stable kernel release (kernel.org)
+_lin=$PMAPORTS/device/testing/linux-samsung-jackpotlte/APKBUILD
+_kv=$(curl -fsSL https://www.kernel.org/releases.json 2>/dev/null \
+	| python3 -c 'import sys,json;d=json.load(sys.stdin);print(next(r["version"] for r in d["releases"] if r["moniker"]=="stable"))' 2>/dev/null) || true
+if [ -n "${_kv:-}" ]; then
+	_km=${_kv%%.*}
+	sed -i "s|^pkgver=.*|pkgver=$_kv|" "$_lin"
+	sed -i "s|/kernel/v[0-9][0-9]*\.x/|/kernel/v$_km.x/|" "$_lin"
+	echo "kernel: latest stable = $_kv"
+fi
+
 mkdir -p "$WORK"
 touch "$CONF"
 [ -f "$WORK/version" ] || echo 9 > "$WORK/version"

@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: chelovechishee <261262090+chelovechishee@users.noreply.github.com>
+Subject: [PATCH 54/54] ASoC: samsung: abox: load the DSP firmware from a DT
+ directory
+
+The postmarketOS firmware package installs the vendor blobs under
+/lib/firmware/postmarketos/<device>/, which request_firmware() does not
+search. Allow the ABOX node to name that directory with
+samsung,firmware-dir so calliope_sram.bin and calliope_dram.bin are found
+without moving them around; without the property the old bare names are
+requested, as before.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ sound/soc/samsung/abox/abox.c | 31 ++++++++++++++++++++++++-------
+ 1 file changed, 24 insertions(+), 7 deletions(-)
+
+diff --git a/sound/soc/samsung/abox/abox.c b/sound/soc/samsung/abox/abox.c
+--- a/sound/soc/samsung/abox/abox.c
++++ b/sound/soc/samsung/abox/abox.c
+@@ -5786,6 +5786,8 @@
+ 	struct device_node *np = dev->of_node;
+ 	struct device_node *np_tmp;
+ 	struct abox_data *data;
++	const char *fw_dir;
++	char fw_name[128];
+ 	int ret, i;
+ 
+ 	if (!enable) {
+@@ -5806,14 +5808,29 @@
+ 	 * or the hardware so that probe can be deferred cleanly; userspace
+ 	 * re-probes the device when the files are in place. Loading it here
+ 	 * (not asynchronously) keeps abox_enable() out of the middle of probe.
++	 *
++	 * The postmarketOS firmware package keeps the blobs under
++	 * /lib/firmware/postmarketos/<device>/, named by samsung,firmware-dir.
+ 	 */
+-	ret = firmware_request_nowarn(&data->firmware_sram, "calliope_sram.bin", dev);
++	of_property_read_string(np, "samsung,firmware-dir", &fw_dir);
++	if (fw_dir && *fw_dir)
++		snprintf(fw_name, sizeof(fw_name), "%s/calliope_sram.bin", fw_dir);
++	else
++		strscpy(fw_name, "calliope_sram.bin", sizeof(fw_name));
++
++	ret = firmware_request_nowarn(&data->firmware_sram, fw_name, dev);
+ 	if (ret)
+-		return dev_err_probe(dev, -EPROBE_DEFER, "waiting for calliope_sram.bin\n");
+-	ret = firmware_request_nowarn(&data->firmware_dram, "calliope_dram.bin", dev);
++		return dev_err_probe(dev, -EPROBE_DEFER, "waiting for %s\n", fw_name);
++
++	if (fw_dir && *fw_dir)
++		snprintf(fw_name, sizeof(fw_name), "%s/calliope_dram.bin", fw_dir);
++	else
++		strscpy(fw_name, "calliope_dram.bin", sizeof(fw_name));
++
++	ret = firmware_request_nowarn(&data->firmware_dram, fw_name, dev);
+ 	if (ret) {
+ 		release_firmware(data->firmware_sram);
+-		return dev_err_probe(dev, -EPROBE_DEFER, "waiting for calliope_dram.bin\n");
++		return dev_err_probe(dev, -EPROBE_DEFER, "waiting for %s\n", fw_name);
+ 	}
+ 	/* kept for every DSP boot, released when probe fails or on unbind */
+ 	ret = devm_add_action_or_reset(dev, abox_release_firmware, data);
+-- 
+2.53.0
+

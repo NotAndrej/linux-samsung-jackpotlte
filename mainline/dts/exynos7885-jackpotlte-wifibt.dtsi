@@ -48,14 +48,14 @@
 				regulator-always-on;
 			};
 
-			ldo36 {
+			vdd_ldo36: ldo36 {
 				regulator-name = "vdd_ldo36";
 				regulator-min-microvolt = <1800000>;
 				regulator-max-microvolt = <1800000>;
 				regulator-always-on;
 			};
 
-			ldo37 {
+			vdd_ldo37: ldo37 {
 				regulator-name = "vdd_ldo37";
 				regulator-min-microvolt = <2900000>;
 				regulator-max-microvolt = <2900000>;

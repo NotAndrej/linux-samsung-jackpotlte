@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Audio for the Samsung Galaxy A8 (2018).
+ *
+ * The ABOX DSP (same IP as the SM-T510) plays through UAIF3 to the TFA9872
+ * speaker amplifier on i2c_3 and captures through UAIF0 from the COD3035X
+ * codec block of the S2MPU08 on the SPEEDY bus. Register windows, IPC
+ * offsets, clocks (CMU_DISPAUD) and IRQs are the values Samsung's 4.4
+ * exynos7885.dtsi uses for this board.
+ */
+
+/ {
+	/* The DSP sees memory through its own SysMMU (page table 1) */
+	sysmmu_abox: sysmmu@14a30000 {
+		compatible = "samsung,exynos-sysmmu";
+		reg = <0x0 0x14a30000 0x9000>;
+		interrupts = <GIC_SPI 129 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&cmu_dispaud CLK_GOUT_SMMU_ABOX_CLK>;
+		clock-names = "sysmmu";
+		#iommu-cells = <0>;
+	};
+
+	abox_gic: abox-gic@14af0000 {
+		compatible = "samsung,abox_gic";
+		reg = <0x0 0x14af1000 0x1000>, <0x0 0x14af2000 0x1004>;
+		reg-names = "gicd", "gicc";
+		interrupts = <GIC_SPI 119 IRQ_TYPE_LEVEL_HIGH>;
+	};
+
+	abox: abox@14a50000 {
+		compatible = "samsung,abox";
+		sound-name-prefix = "ABOX";
+		reg = <0x0 0x14a50000 0x10000>, <0x0 0x14820000 0x10000>,
+		      <0x0 0x14b00000 0x28000>;
+		reg-names = "sfr", "sysreg", "sram";
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+		pinctrl-names = "default", "idle";
+		pinctrl-0 = <&aud_codec_mclk &aud_codec_bus &aud_spk_bus &aud_loopback_bus>;
+		pinctrl-1 = <&aud_codec_mclk_idle &aud_codec_bus_idle &aud_spk_bus_idle
+			     &aud_loopback_bus_idle>;
+		ipc_tx_offset = <0x22000>;
+		ipc_rx_offset = <0x22300>;
+		ipc_tx_ack_offset = <0x222fc>;
+		ipc_rx_ack_offset = <0x225fc>;
+		mailbox_offset = <0x22600>;
+		abox_gic = <&abox_gic>;
+		clocks = <&cmu_dispaud CLK_FOUT_AUD_PLL>, <&cmu_dispaud CLK_GOUT_ABOX_CCLK_CA7>,
+			 <&cmu_dispaud CLK_DOUT_AUD_AUDIF>, <&cmu_dispaud CLK_DOUT_AUD_UAIF0>,
+			 <&cmu_dispaud CLK_DOUT_AUD_UAIF2>, <&cmu_dispaud CLK_DOUT_AUD_UAIF3>,
+			 <&cmu_dispaud CLK_GOUT_ABOX_BCLK_UAIF0>,
+			 <&cmu_dispaud CLK_GOUT_ABOX_BCLK_UAIF2>,
+			 <&cmu_dispaud CLK_GOUT_ABOX_BCLK_UAIF3>;
+		clock-names = "pll", "ca7", "audif", "bclk0", "bclk2", "bclk3",
+			      "bclk0_gate", "bclk2_gate", "bclk3_gate";
+		iommus = <&sysmmu_abox>;
+		pm_qos_int = <533000 333000 0 0 0>;
+		pm_qos_aud = <1180000 800000 590000 394000 0>;
+		samsung,abox-bootargs = "init=ab0x vss=0";
+		samsung,abox-bootargs-offset = <0x22e00>;
+		/*
+		 * The DSP firmware lives in the postmarketOS firmware tree;
+		 * request_firmware() resolves this relative to /lib/firmware.
+		 */
+		samsung,firmware-dir = "postmarketos/samsung-jackpotlte";
+
+		abox_rdma_0: abox-rdma@14a51000 {
+			compatible = "samsung,abox-rdma";
+			reg = <0x0 0x14a51000 0x100>;
+			abox = <&abox>;
+			id = <0>;
+			type = "normal";
+		};
+
+		abox_rdma_1: abox-rdma@14a51100 {
+			compatible = "samsung,abox-rdma";
+			reg = <0x0 0x14a51100 0x100>;
+			abox = <&abox>;
+			id = <1>;
+			type = "normal";
+		};
+
+		abox_rdma_2: abox-rdma@14a51200 {
+			compatible = "samsung,abox-rdma";
+			reg = <0x0 0x14a51200 0x100>;
+			abox = <&abox>;
+			id = <2>;
+			type = "normal";
+		};
+
+		abox_rdma_3: abox-rdma@14a51300 {
+			compatible = "samsung,abox-rdma";
+			reg = <0x0 0x14a51300 0x100>;
+			abox = <&abox>;
+			id = <3>;
+			type = "normal";
+		};
+
+		abox_rdma_4: abox-rdma@14a51400 {
+			compatible = "samsung,abox-rdma";
+			reg = <0x0 0x14a51400 0x100>;
+			abox = <&abox>;
+			id = <4>;
+			type = "call";
+		};
+
+		abox_rdma_5: abox-rdma@14a51500 {
+			compatible = "samsung,abox-rdma";
+			reg = <0x0 0x14a51500 0x100>;
+			abox = <&abox>;
+			id = <5>;
+			type = "normal";
+		};
+
+		abox_rdma_6: abox-rdma@14a51600 {
+			compatible = "samsung,abox-rdma";
+			reg = <0x0 0x14a51600 0x100>;
+			abox = <&abox>;
+			id = <6>;
+			type = "normal";
+		};
+
+		abox_rdma_7: abox-rdma@14a51700 {
+			compatible = "samsung,abox-rdma";
+			reg = <0x0 0x14a51700 0x100>;
+			abox = <&abox>;
+			id = <7>;
+			type = "realtime";
+		};
+
+		abox_wdma_0: abox-wdma@14a52000 {
+			compatible = "samsung,abox-wdma";
+			reg = <0x0 0x14a52000 0x100>;
+			abox = <&abox>;
+			id = <0>;
+			type = "normal";
+		};
+
+		abox_wdma_1: abox-wdma@14a52100 {
+			compatible = "samsung,abox-wdma";
+			reg = <0x0 0x14a52100 0x100>;
+			abox = <&abox>;
+			id = <1>;
+			type = "normal";
+		};
+
+		abox_wdma_2: abox-wdma@14a52200 {
+			compatible = "samsung,abox-wdma";
+			reg = <0x0 0x14a52200 0x100>;
+			abox = <&abox>;
+			id = <2>;
+			type = "call";
+		};
+
+		abox_wdma_3: abox-wdma@14a52300 {
+			compatible = "samsung,abox-wdma";
+			reg = <0x0 0x14a52300 0x100>;
+			abox = <&abox>;
+			id = <3>;
+			type = "realtime";
+		};
+
+		abox_wdma_4: abox-wdma@14a52400 {
+			compatible = "samsung,abox-wdma";
+			reg = <0x0 0x14a52400 0x100>;
+			abox = <&abox>;
+			id = <4>;
+			type = "vi-sensing";
+		};
+
+		/* TFA9872 speaker-protection DSP, loaded into DSP DRAM */
+		ext_bin_0: ext-bin@0 {
+			status = "okay";
+			samsung,name = "postmarketos/samsung-jackpotlte/tfadsp.bin";
+			samsung,area = <1>;	/* 1: DRAM */
+			samsung,offset = <0x502000>;
+		};
+	};
+
+	sound {
+		compatible = "samsung,jackpotlte-sound";
+		samsung,abox-rdma = <&abox_rdma_0>;
+		samsung,abox-wdma = <&abox_wdma_1>;
+		samsung,speaker-amps = <&speaker>;
+		samsung,codec = <&audio_codec>;
+	};
+};
+
+&i2c_3 {
+	status = "okay";
+	clock-frequency = <400000>;
+
+	/* TFA9872 mono smart amplifier on UAIF3 (I2S3), used without its DSP */
+	speaker: audio-codec@34 {
+		compatible = "nxp,tfa9872";
+		reg = <0x34>;
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "Spk";
+	};
+};
+
+&speedy {
+	/*
+	 * COD3035X codec block of the S2MPU08: digital part SPEEDY device 3,
+	 * analog part device 7. Bias and debounce values from Samsung's DT.
+	 */
+	audio_codec: codec@3 {
+		compatible = "samsung,cod3035x";
+		reg = <0x3>;
+		#sound-dai-cells = <1>;
+		vdd-supply = <&vdd_ldo36>;
+		vdd2-supply = <&vdd_ldo37>;
+		samsung,mic-bias1-voltage = <3>;
+		samsung,mic-bias2-voltage = <1>;
+		samsung,mic-bias-ldo-voltage = <3>;
+		samsung,rcv-drv-current = <1>;
+		samsung,feature-flag = <0x02>;
+		samsung,jackin-dbnc-time = <0xd0>;
+		samsung,jackout-dbnc-time = <0x04>;
+		samsung,lassen-a;
+	};
+};

@@ -46,3 +46,67 @@ grep -q 'TYPEC_S2MU004' "$MAKEFILE" || sed -i '/TYPEC_S2MM005/a obj-$(CONFIG_TYP
 
 INC='#include "exynos7885-jackpotlte-wifibt.dtsi"'
 grep -qF "$INC" "$DTS" || printf '\n%s\n' "$INC" >> "$DTS"
+
+# Cameras: the rear S5K2P6 raw driver plus its board nodes. The CSIS
+# receiver and the SoC-side camera clocks, I2C buses and CIS_CLK pins come
+# from mainline/patches/0047+0048.
+cp "$M/src/s5k2p6.c" "$K/drivers/media/i2c/s5k2p6.c"
+cp "$M/dts/exynos7885-jackpotlte-camera.dtsi" \
+	"$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte-camera.dtsi"
+
+CAMKCONFIG="$K/drivers/media/i2c/Kconfig"
+grep -q 'VIDEO_S5K2P6' "$CAMKCONFIG" || sed -i '/^config VIDEO_S5K5E9/i\
+config VIDEO_S5K2P6\
+\ttristate "Samsung S5K2P6 sensor support"\
+\tselect V4L2_CCI_I2C\
+\thelp\
+\t  This is a V4L2 sensor driver for the Samsung S5K2P6 16MP raw\
+\t  camera sensor, the rear camera of the Galaxy A8 (2018).\
+\n' "$CAMKCONFIG"
+
+CAMMAKE="$K/drivers/media/i2c/Makefile"
+grep -q 'CONFIG_VIDEO_S5K2P6' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K5E9/a obj-$(CONFIG_VIDEO_S5K2P6)\t+= s5k2p6.o' "$CAMMAKE"
+
+INC='#include "exynos7885-jackpotlte-camera.dtsi"'
+grep -qF "$INC" "$DTS" || printf '\n%s\n' "$INC" >> "$DTS"
+
+# Audio: ABOX (Samsung DSP) + TFA9872 (TFA2 family) speaker amplifier + the
+# COD3035X codec. The TFA2 driver bypasses the CoolFlux DSP: no firmware.
+cp "$M/src/tfa98xx.c" "$K/sound/soc/codecs/tfa98xx.c"
+CKCONFIG="$K/sound/soc/codecs/Kconfig"
+grep -q 'SND_SOC_TFA98XX' "$CKCONFIG" || sed -i '/^config SND_SOC_TLV320ADC3XXX/i\
+config SND_SOC_TFA98XX\
+\ttristate "NXP/Goodix TFA98xx (TFA2) smart amplifiers"\
+\tdepends on I2C\
+\tselect REGMAP_I2C\
+\thelp\
+\t  Enable support for NXP (now Goodix) TFA98xx (TFA2 family) speaker\
+\t  amplifiers, e.g. TFA9872. The built-in CoolFlux DSP is bypassed, so no\
+\t  vendor container firmware is needed and there is no volume control.\
+\n' "$CKCONFIG"
+CMAKEFILE="$K/sound/soc/codecs/Makefile"
+grep -q 'SND_SOC_TFA98XX' "$CMAKEFILE" || sed -i '/^snd-soc-tfa989x-y := tfa989x.o/a\
+snd-soc-tfa98xx-y := tfa98xx.o\
+obj-$(CONFIG_SND_SOC_TFA98XX)\t+= snd-soc-tfa98xx.o' "$CMAKEFILE"
+
+cp "$M/src/jackpotlte-sound.c" "$K/sound/soc/samsung/jackpotlte-sound.c"
+SKCONFIG="$K/sound/soc/samsung/Kconfig"
+grep -q 'SND_SOC_SAMSUNG_JACKPOTLTE' "$SKCONFIG" || sed -i '/^endif #SND_SOC_SAMSUNG/i\
+config SND_SOC_SAMSUNG_JACKPOTLTE\
+\ttristate "Sound card of the Samsung Galaxy A8 (2018) SM-A530F"\
+\tdepends on SND_SOC_SAMSUNG_ABOX && I2C\
+\tselect SND_SOC_TFA98XX\
+\tselect SND_SOC_COD3035X\
+\thelp\
+\t  ABOX playback to the TFA9872 speaker amplifier and capture through the\
+\t  COD3035X codec (microphones, headphones) of the SM-A530F.\
+\n' "$SKCONFIG"
+SMAKEFILE="$K/sound/soc/samsung/Makefile"
+grep -q 'SND_SOC_SAMSUNG_JACKPOTLTE' "$SMAKEFILE" || printf '%s\n' \
+	'snd-soc-jackpotlte-y := jackpotlte-sound.o' \
+	'obj-$(CONFIG_SND_SOC_SAMSUNG_JACKPOTLTE) += snd-soc-jackpotlte.o' >> "$SMAKEFILE"
+
+cp "$M/dts/exynos7885-jackpotlte-audio.dtsi" \
+	"$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte-audio.dtsi"
+AINC='#include "exynos7885-jackpotlte-audio.dtsi"'
+grep -qF "$AINC" "$DTS" || printf '\n%s\n' "$AINC" >> "$DTS"

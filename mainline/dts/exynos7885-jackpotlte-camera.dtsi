@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Samsung Galaxy A8 (2018): the rear S5K2P6 on the CSIS1 receiver.
+ *
+ * The sensor is on HSI2C1, its 26 MHz master clock is CIS_CLK0 on gpc0-0,
+ * its supplies are the GPIO-switched RCAM LDOs. The D-PHY is part of the
+ * CSIS1 node in exynos7885.dtsi. The front S5K3P8SP (CSIS0, HSI2C0,
+ * CIS_CLK1, reset gpf3-0) needs a driver of its own and is not wired yet.
+ */
+
+#include <dt-bindings/clock/exynos7885.h>
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	/* rear camera rails, switched by the RCAM LDO enables */
+	cam_vddio: regulator-cam-vddio {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_vddio";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&gpg2 0 GPIO_ACTIVE_HIGH>;	/* RCAM_IO_LDO_EN */
+		enable-active-high;
+	};
+
+	cam_vdd: regulator-cam-vdd {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_vdd";
+		regulator-min-microvolt = <1200000>;
+		regulator-max-microvolt = <1200000>;
+		gpio = <&gpp0 2 GPIO_ACTIVE_HIGH>;	/* RCAM_LDO_EN */
+		enable-active-high;
+	};
+
+	cam_afvdd: regulator-cam-afvdd {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_afvdd";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		gpio = <&gpp0 3 GPIO_ACTIVE_HIGH>;	/* RCAM_AF_2P8_EN */
+		enable-active-high;
+	};
+};
+
+/* rear camera receiver */
+&csis1 {
+	samsung,csis-hs-settle = <19>;
+	status = "okay";
+
+	port {
+		csis1_in: endpoint {
+			remote-endpoint = <&rear_camera_out>;
+			data-lanes = <1 2 3 4>;
+		};
+	};
+};
+
+&hsi2c_1 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	/* rear camera, 16 MP */
+	rear_camera: camera@2d {
+		compatible = "samsung,s5k2p6";
+		reg = <0x2d>;
+		clocks = <&cmu_top CLK_DOUT_CIS_CLK0>;
+		assigned-clocks = <&cmu_top CLK_MOUT_CIS_CLK0>,
+				  <&cmu_top CLK_DOUT_CIS_CLK0>;
+		assigned-clock-parents = <&oscclk>, <0>;
+		assigned-clock-rates = <0>, <26000000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cis_clk0>;
+		reset-gpios = <&gpf3 2 GPIO_ACTIVE_LOW>;
+		vddd-supply = <&cam_vdd>;
+		vddio-supply = <&cam_vddio>;
+		orientation = <1>;	/* back */
+		rotation = <90>;
+
+		port {
+			rear_camera_out: endpoint {
+				remote-endpoint = <&csis1_in>;
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <721500000 676000000>;
+			};
+		};
+	};
+};

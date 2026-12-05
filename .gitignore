@@ -18,3 +18,9 @@ __pycache__/
 /tools/usbregs/*
 !/tools/usbregs/usbregs.c
 !/tools/usbregs/Makefile
+
+# generated docs
+tmp/**
+*.md
+docs/
+notes/

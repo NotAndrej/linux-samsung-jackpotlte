@@ -1,64 +1,32 @@
 #!/bin/busybox sh
+# jackpotlte initramfs: bring the Alpine ext4 root (USERDATA p29) up.
+# The S2MU004 USB bring-up runs later in /etc/rc.local (staged below), so the
+# gadget enumerates once, in userspace, and stays.
 /bin/busybox --install -s /bin
 mount -t devtmpfs devtmpfs /dev 2>/dev/null
 mount -t proc proc /proc 2>/dev/null
 mount -t sysfs sysfs /sys 2>/dev/null
-mkdir -p /tmp
-mount -t tmpfs tmpfs /tmp 2>/dev/null
-chmod 1777 /tmp
-echo "jackpotlte initrd: waiting for eMMC"
+mkdir -p /tmp; mount -t tmpfs tmpfs /tmp 2>/dev/null; chmod 1777 /tmp
+
+echo "jackpotlte: waiting for eMMC"
 n=0; while [ ! -b /dev/mmcblk0p29 ] && [ $n -lt 30 ]; do sleep 1; n=$((n+1)); done
 
-echo ""
-echo "########## USB DIAG ##########"
-echo "-- relevant dmesg --"
-dmesg 2>/dev/null | grep -iE 'usb|dwc3|phy|exynos5|regulator' | tail -18
-echo "-- i2c --"; ls /dev/i2c* 2>&1
-echo "-- UDC --"; ls /sys/class/udc 2>&1
-echo "-- net --"; ls /sys/class/net 2>&1
-echo "########## END DIAG ##########"
-/pdpoke
-/muicinit
-
-echo "== gadget test =="
-mount -t configfs none /sys/kernel/config 2>/dev/null
-G=/sys/kernel/config/usb_gadget/jt
-mkdir -p $G; cd $G
-echo 0x1d6b > idVendor; echo 0x0104 > idProduct
-mkdir -p strings/0x409 configs/c.1/strings/0x409 functions/rndis.usb0 functions/acm.usb0
-echo jt > strings/0x409/serialnumber
-echo Sam > strings/0x409/manufacturer
-echo A8 > strings/0x409/product
-echo cfg > configs/c.1/strings/0x409/configuration
-ln -sf functions/rndis.usb0 configs/c.1/ 2>/dev/null
-ln -sf functions/acm.usb0 configs/c.1/ 2>/dev/null
-UDCNAME=$(ls /sys/class/udc 2>/dev/null | head -n1)
-echo "binding UDC=[$UDCNAME]"
-echo "$UDCNAME" > UDC; echo "bind rc=$?"
-sleep 3
-echo "udc=$(cat /sys/class/udc/$UDCNAME/state 2>/dev/null) speed=$(cat /sys/class/udc/$UDCNAME/current_speed 2>/dev/null)"
-echo "net: $(ls /sys/class/net | tr '\n' ' ')"
-/regdump
-echo "-- dwc3 probe --"
-dmesg 2>/dev/null | grep -iE 'dwc3|usbdrd|drd|role|extcon' | head -25
-echo "-- usb err --"
-dmesg 2>/dev/null | grep -iE 'error|fail|timeout' | grep -iE 'usb|dwc3|phy|drd' | tail -8
-
 boot_root() {
-  root="$1"
-  echo "jackpotlte: alpine root on $root"
+  echo "jackpotlte: alpine root on $1"
   mkdir -p /newroot/dev /newroot/proc /newroot/sys
   mount -t devtmpfs devtmpfs /newroot/dev 2>/dev/null
   mount -t proc proc /newroot/proc 2>/dev/null
   mount -t sysfs sysfs /newroot/sys 2>/dev/null
-  # stage USB bring-up tools + scripts into the real rootfs (idempotent)
-  mkdir -p /newroot/usr/local/bin /newroot/etc
-  cp /pdpoke /muicinit /newroot/usr/local/bin/ 2>/dev/null
-  cp /usbnet.sh /newroot/usr/local/bin/usbnet.sh 2>/dev/null
-  cp /rc.local /newroot/etc/rc.local 2>/dev/null
+  # stage USB/touch tools + scripts into the root (idempotent)
+  mkdir -p /newroot/usr/local/bin /newroot/etc /newroot/lib/firmware
+  cp /pdpoke /muicinit /touchtst /i2cget /newroot/usr/local/bin/
+  cp /usbnet.sh /newroot/usr/local/bin/usbnet.sh
+  cp /rc.local /newroot/etc/rc.local
+  cp /lib/firmware/exynos7885_acpm_fvp.fw /newroot/lib/firmware/ 2>/dev/null
   chmod +x /newroot/usr/local/bin/pdpoke /newroot/usr/local/bin/muicinit \
-           /newroot/usr/local/bin/usbnet.sh /newroot/etc/rc.local 2>/dev/null
-  # allow a root console: blank root password + login shell on ttyGS0
+           /newroot/usr/local/bin/touchtst /newroot/usr/local/bin/i2cget \
+           /newroot/usr/local/bin/usbnet.sh /newroot/etc/rc.local
+  # root console: blank root password + login shell on ttyGS0
   sed -i 's/^root:[^:]*:/root::/' /newroot/etc/shadow 2>/dev/null
   sed -i 's#^ttyGS0:.*#ttyGS0::respawn:-/bin/sh#' /newroot/etc/inittab 2>/dev/null
   exec switch_root /newroot /sbin/init
@@ -66,15 +34,16 @@ boot_root() {
 
 mkdir -p /newroot
 if mount -t ext4 /dev/mmcblk0p29 /newroot 2>/dev/null; then
-  if [ -f /newroot/etc/alpine-release ]; then boot_root /dev/mmcblk0p29; fi
-  echo "p29 mounted but no alpine-release"; umount /newroot
+  [ -f /newroot/etc/alpine-release ] && boot_root /dev/mmcblk0p29
+  umount /newroot
 fi
 for p in /dev/mmcblk0p*; do
   [ -b "$p" ] || continue
   if mount -t ext4 "$p" /newroot 2>/dev/null; then
-    if [ -f /newroot/etc/alpine-release ]; then boot_root "$p"; fi
+    [ -f /newroot/etc/alpine-release ] && boot_root "$p"
     umount /newroot
   fi
 done
-echo "no alpine root found"
+
+echo "jackpotlte: no alpine root found"
 exec /bin/sh

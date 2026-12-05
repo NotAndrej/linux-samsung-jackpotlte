@@ -19,7 +19,8 @@ M=$(cd "$(dirname "$0")" && pwd)
 T=$(dirname "$M")
 K=${KERNEL_SRC:-$T/src/linux-7.3}
 W=${WRAPPER:-$T/mainline/minimal_sboot_wrapper}
-MR=${ALPINE_MINIROOTFS:-/var/tmp/alpine-minirootfs-3.25.0-aarch64.tar.gz}
+MR=${ALPINE_MINIROOTFS:-$(ls "$T"/dl/alpine-minirootfs-*.tar.gz 2>/dev/null | head -1)}
+[ -n "$MR" ] || { echo "set ALPINE_MINIROOTFS to the Alpine aarch64 minirootfs tarball" >&2; exit 1; }
 CROSS=${CROSS_COMPILE:-aarch64-linux-gnu-}
 O=$M/out
 I=$O/initrd
@@ -33,12 +34,19 @@ tar -xOf "$MR" ./bin/busybox > "$I/bin/busybox"
 tar -xOf "$MR" ./lib/ld-musl-aarch64.so.1 > "$I/lib/ld-musl-aarch64.so.1"
 chmod +x "$I/bin/busybox" "$I/lib/ld-musl-aarch64.so.1"
 
-for c in pdpoke muicinit regdump; do
+for c in pdpoke muicinit touchtst i2cget; do
 	"${CROSS}gcc" -ffreestanding -nostdlib -static -O2 -fno-stack-protector \
 		-Wl,-e,_start -o "$I/$c" "$M/initrd/$c.c"
 done
 cp "$M/initrd/init" "$M/initrd/usbnet.sh" "$M/initrd/rc.local" "$I/"
 chmod +x "$I/init"
+
+# ACPM DVFS plugin: exynos-acpm request_firmware()s this before the root is
+# switched. Keeping it in the initramfs lets the driver probe early (the G3D
+# clock hangs off <&acpm_ipc 4>, so panfrost defers without it); init also
+# stages it into the real root for late probes.
+mkdir -p "$I/lib/firmware"
+cp "$T/firmware/exynos7885_acpm_fvp.fw" "$I/lib/firmware/"
 
 (cd "$I" && find . | cpio -o -H newc -R 0:0 --quiet | gzip -9) > "$O/initrd.cpio.gz"
 RD=$(stat -c %s "$O/initrd.cpio.gz")

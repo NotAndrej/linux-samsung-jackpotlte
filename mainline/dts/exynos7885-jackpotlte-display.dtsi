@@ -78,4 +78,79 @@
 &i2c_0 {
 	status = "okay";
 	clock-frequency = <400000>;
+
+	/* S2MU004 gauge: register map matches the mainline S2MU005 driver */
+	fuel-gauge@3b {
+		compatible = "samsung,s2mu004-fuel-gauge",
+			     "samsung,s2mu005-fuel-gauge";
+		reg = <0x3b>;
+		interrupts-extended = <&gpa2 4 IRQ_TYPE_EDGE_FALLING>;
+	};
+};
+
+/* Touchscreen: ST FTS1BA90A on i2c_4 @0x48, IRQ gpa0-0, AVDD from the
+ * gpg3-0 LDO (tsp_ldo_en in the vendor tree). */
+/ {
+	tsp_avdd: regulator-tsp-avdd {
+		compatible = "regulator-fixed";
+		regulator-name = "tsp_avdd";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&gpg3 0 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+	};
+
+	tsp_dvdd: regulator-tsp-dvdd {
+		compatible = "regulator-fixed";
+		regulator-name = "tsp_dvdd";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+	};
+};
+
+&pinctrl_alive {
+	tsp_irq: tsp-irq-pins {
+		samsung,pins = "gpa0-0";
+		samsung,pin-function = <0xf>;	/* EINT */
+		samsung,pin-pud = <0>;		/* pull none */
+		samsung,pin-drv = <0>;
+	};
+};
+
+&i2c_4 {
+	status = "okay";
+	clock-frequency = <400000>;
+
+	touchscreen@48 {
+		compatible = "samsung,s6sy761";
+		reg = <0x48>;
+		interrupts-extended = <&gpa0 0 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&tsp_irq>;
+		avdd-supply = <&tsp_avdd>;
+		vdd-supply = <&tsp_dvdd>;
+		touchscreen-size-x = <4096>;
+		touchscreen-size-y = <4096>;
+	};
+};
+
+/* Mali-G71 MP2 on Panfrost. S-Boot leaves the G3D domain on and PLL_G3D at
+ * 343 MHz; the gpu node's <&acpm_ipc 4> clock reports that rate and drives
+ * devfreq via gpu_opp_table. No power-domains/regulator: the generic
+ * exynos-pd driver has no pd_g3d match, and panfrost treats zero supplies as
+ * optional. Same enable as the sibling gta3xlwifi board. */
+&gpu {
+	status = "okay";
+};
+
+/* Mali-G71 MP2 on Panfrost. S-Boot leaves the G3D power domain on
+ * (G3D_STATUS 0x11c840a4 = 0xf) and PLL_G3D at 343 MHz; the ACPM G3D clock
+ * (<&acpm_ipc 4>) reports that rate and drives devfreq via the gpu_opp_table.
+ * No power-domains/regulator property: the generic exynos-pd driver has no
+ * pd_g3d match, and panfrost treats one power domain / zero supplies as
+ * optional. Same enable as gta3xlwifi. */
+&gpu {
+	status = "okay";
 };

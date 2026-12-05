@@ -23,6 +23,10 @@ package() {
 		[ -f "$srcdir/$_repo-$_commit/firmware/$f" ] || continue
 		install -Dm644 "$srcdir/$_repo-$_commit/firmware/$f" "$_d/$f"
 	done
+	# exynos-acpm request_firmware()s the DVFS plugin from the default
+	# /lib/firmware path (the G3D clock hangs off <&acpm_ipc 4>).
+	install -Dm644 "$srcdir/$_repo-$_commit/firmware/exynos7885_acpm_fvp.fw" \
+		"$pkgdir/lib/firmware/exynos7885_acpm_fvp.fw"
 }
 
 sha512sums=""

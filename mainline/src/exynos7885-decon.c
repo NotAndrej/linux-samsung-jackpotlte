@@ -57,6 +57,9 @@
 #define IDMA_SRC_SIZE			0x0010
 #define IDMA_SRC_SIZE_H(v)		(((v) >> 16) & 0x3fff)
 #define IDMA_SRC_SIZE_W(v)		((v) & 0x3fff)
+#define IDMA_SRC_OFFSET			0x0014
+#define IDMA_IMG_SIZE			0x0018
+#define IDMA_IMG_W(v)			((v) & 0x1fff)
 #define IDMA_IN_BASE_ADDR_Y		0x0040
 
 #define SHADOW_UPDATE	(SHADOW_REG_UPDATE_REQ_GLOBAL | SHADOW_REG_UPDATE_REQ_WINS)
@@ -85,8 +88,20 @@ struct decon7885 {
 
 #define to_decon(d) container_of(d, struct decon7885, drm)
 
-static void decon_scanout(struct decon7885 *decon, dma_addr_t addr)
+static void decon_scanout(struct decon7885 *decon, dma_addr_t addr, u32 pitch)
 {
+	u32 w = decon->mode.hdisplay;
+	u32 h = decon->mode.vdisplay;
+
+	/*
+	 * IDMA reads rows of SRC_SIZE width (the buffer pitch in pixels) and
+	 * crops to IMG_SIZE (the visible width). Programming these lets G0
+	 * scan out buffers whose pitch is not exactly hdisplay*4, which is
+	 * every GPU/GBM buffer (Mesa aligns the linear stride to 64).
+	 */
+	writel((h << 16) | (pitch / 4), decon->idma + IDMA_SRC_SIZE);
+	writel((h << 16) | w, decon->idma + IDMA_IMG_SIZE);
+	writel(0, decon->idma + IDMA_SRC_OFFSET);
 	writel(lower_32_bits(addr), decon->idma + IDMA_IN_BASE_ADDR_Y);
 	writel(SHADOW_UPDATE, decon->regs + SHADOW_REG_UPDATE_REQ);
 }
@@ -132,8 +147,13 @@ static int decon_check(struct drm_simple_display_pipe *pipe,
 	struct decon7885 *decon = to_decon(pipe->crtc.dev);
 	struct drm_framebuffer *fb = plane_state->fb;
 
-	/* G0 reads lines of the bootloader's width: no other pitch */
-	if (fb && fb->pitches[0] != decon->mode.hdisplay * 4)
+	/*
+	 * G0 reads rows of the pitch (programmed into SRC_SIZE) and crops to
+	 * the panel width, so any 4-aligned pitch at least as wide as the
+	 * panel works. Mesa's linear buffers are 64-aligned (1088 px for the
+	 * 1080 panel); requiring pitch == hdisplay * 4 rejected them.
+	 */
+	if (fb && fb->pitches[0] < decon->mode.hdisplay * 4)
 		return -EINVAL;
 	return 0;
 }
@@ -156,7 +176,7 @@ static void decon_disable(struct drm_simple_display_pipe *pipe)
 	if (decon->backlight)
 		backlight_disable(decon->backlight);
 	/* the plane's buffer may go away: show black until the next enable */
-	decon_scanout(decon, decon->boot_fb);
+	decon_scanout(decon, decon->boot_fb, decon->mode.hdisplay * 4);
 	drm_crtc_vblank_off(&pipe->crtc);
 }
 
@@ -170,7 +190,8 @@ static void decon_update(struct drm_simple_display_pipe *pipe,
 	bool active = crtc->state->active;
 
 	if (active && state->fb)
-		decon_scanout(decon, drm_fb_dma_get_gem_addr(state->fb, state, 0));
+		decon_scanout(decon, drm_fb_dma_get_gem_addr(state->fb, state, 0),
+			      state->fb->pitches[0]);
 
 	if (!event)
 		return;

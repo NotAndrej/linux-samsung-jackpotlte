@@ -542,7 +542,7 @@ S-Boot loads from `boot.img` not the kernel but
 (`make-boot.sh` clones it into `minimal_sboot_wrapper/`, our changes are
 `patches/sboot-wrapper.patch`): the wrapper ignores S-Boot's DTB and command
 line, copies `Image` to `0xA0000000` and starts it with its own DTB. S-Boot
-loads the ramdisk at `0x89000000`, so `INITRD_START/END` must match that
+loads the ramdisk at `0x11000000`, so `INITRD_START/END` must match that
 (`make-boot.sh` sets the end to the exact size).
 
 Our changes to the wrapper:

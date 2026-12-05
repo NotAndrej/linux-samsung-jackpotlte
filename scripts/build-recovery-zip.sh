@@ -1,35 +1,36 @@
 #!/bin/sh
-# Reproduce the flashable Nura/postmarketOS recovery zip for samsung-jackpotlte.
+# Build the flashable Nura/postmarketOS Android recovery zip for
+# samsung-jackpotlte: overlay this repo's aports onto a pmaports checkout and
+# run pmbootstrap (checksum, build kernel/device/firmware, recovery-zip install).
 #
-# Runs pmbootstrap against a pmaports checkout with our packages overlaid, then
-# builds the rootfs and the Android recovery zip. The BOOT image is built
-# separately by uniloader/build-boot.sh and flashed to BOOT.
+# Run as root, e.g. "sudo scripts/build-recovery-zip.sh". Needs the aarch64
+# cross toolchain, mkbootimg, and qemu-user-static for the aarch64 chroot.
 #
-# Needs root (chroot) and qemu-user-static (aarch64 binfmt). Run via pkexec:
-#     pkexec scripts/build-recovery-zip.sh
-#
-# Env:
-#   WORK       pmbootstrap work dir         (default /var/tmp/pmb-work)
-#   PMB        pmbootstrap checkout         (default /var/tmp/pmbootstrap)
-#   PMAPORTS   pmaports clone               (default $WORK/pmaports)
-#   PMB_UI     UI package                   (default plasma-mobile)
-#   USER_NAME  on-device user               (default nura)
-#   PASSWORD   on-device password           (default 147147, change it!)
+# Env (defaults are repo-relative; override as needed):
+#   WORK       pmbootstrap work dir   (default $T/out/pmb-work)
+#   PMB        pmbootstrap checkout   (default $T/out/pmbootstrap, cloned if absent)
+#   PMAPORTS   pmaports checkout      (default $WORK/pmaports, cloned if absent)
+#   UI         UI package             (default plasma-mobile)
+#   USER_NAME  on-device user         (default user)
+#   PASSWORD   on-device password     (default 147147)
 set -eu
 
 T=$(cd "$(dirname "$0")/.." && pwd)
-WORK=${WORK:-/var/tmp/pmb-work}
-PMB=${PMB:-/var/tmp/pmbootstrap}
+WORK=${WORK:-$T/out/pmb-work}
+PMB=${PMB:-$T/out/pmbootstrap}
 PMAPORTS=${PMAPORTS:-$WORK/pmaports}
-UI=${PMB_UI:-plasma-mobile}
-USER_NAME=${USER_NAME:-nura}
+UI=${UI:-plasma-mobile}
+USER_NAME=${USER_NAME:-user}
 PASSWORD=${PASSWORD:-147147}
 CONF=$WORK/pmbootstrap.cfg
 
-[ "$(id -u)" = 0 ] || { echo "run as root: pkexec $0" >&2; exit 1; }
-[ -f "$PMB/pmbootstrap.py" ] || { echo "no pmbootstrap at $PMB (clone it or set PMB)" >&2; exit 1; }
-if [ ! -x /usr/bin/qemu-aarch64-static ]; then
-	dnf -y install qemu-user-static || true
+[ "$(id -u)" = 0 ] || { echo "$0: run as root (sudo $0)" >&2; exit 1; }
+
+if [ ! -f "$PMB/pmbootstrap.py" ]; then
+	git clone --depth=1 https://gitlab.nura.eco/nura/pmbootstrap.git "$PMB"
+fi
+if [ ! -d "$PMAPORTS/.git" ]; then
+	git clone --depth=1 https://gitlab.nura.eco/nura/pmaports.git "$PMAPORTS"
 fi
 
 run() {
@@ -37,17 +38,9 @@ run() {
 		--work "$WORK" --aports "$PMAPORTS" "$@"
 }
 
-# pmaports with the Nura remote, plus our packages layered in
-if [ ! -d "$PMAPORTS/.git" ]; then
-	git clone --depth=1 \
-		https://gitlab.postmarketos.org/postmarketOS/pmaports.git "$PMAPORTS"
-fi
-git -C "$PMAPORTS" remote set-url origin https://gitlab.nura.eco/nura/pmaports.git
-
-# the archived jackpotlte packages would clash with ours
+# archived jackpotlte packages would clash with ours
 rm -rf "$PMAPORTS"/device/archived/device-samsung-jackpotlte \
        "$PMAPORTS"/device/archived/linux-samsung-jackpotlte
-# ours
 rm -rf "$PMAPORTS"/device/testing/device-samsung-jackpotlte \
        "$PMAPORTS"/device/testing/linux-samsung-jackpotlte \
        "$PMAPORTS"/device/testing/firmware-samsung-jackpotlte
@@ -55,12 +48,9 @@ cp -r "$T"/aports/device/testing/device-samsung-jackpotlte \
       "$T"/aports/device/testing/linux-samsung-jackpotlte \
       "$T"/aports/device/testing/firmware-samsung-jackpotlte \
       "$PMAPORTS"/device/testing/
-# BOOT (uppercase) fix for the recovery installer
-mkdir -p "$PMAPORTS"/main
 rm -rf "$PMAPORTS"/main/postmarketos-android-recovery-installer
 cp -r "$T"/aports/main/postmarketos-android-recovery-installer "$PMAPORTS"/main/
 
-# config
 mkdir -p "$WORK"
 touch "$CONF"
 [ -f "$WORK/version" ] || echo 9 > "$WORK/version"
@@ -73,7 +63,7 @@ run config hostname jackpotlte
 run config ccache_size 2G
 run config jobs "$(nproc)"
 
-# drop the cached repo tarball (constant URL) so the current commit is fetched
+# constant GitHub archive URL: drop the cached tarball so the current commit is used
 rm -f "$WORK"/cache_distfiles/linux-samsung-jackpotlte-main.tar.gz
 
 run checksum linux-samsung-jackpotlte
@@ -84,6 +74,5 @@ run install --android-recovery-zip --recovery-install-partition USERDATA \
 	--password "$PASSWORD"
 run export
 
-echo
-echo "recovery zip: $WORK/chroot_buildroot_aarch64/var/lib/postmarketos-android-recovery-installer/pmos-samsung-jackpotlte.zip"
-echo "boot image:   build it with uniloader/build-boot.sh, flash to BOOT"
+echo "recovery zip:"
+find "$WORK" -name 'pmos-samsung-jackpotlte.zip' -print

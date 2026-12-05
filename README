@@ -18,8 +18,9 @@ Layout
 
 Build the flashable image
 -------------------------
-  # rootfs + recovery zip (root, qemu-user-static; see scripts/)
-  pkexec scripts/build-recovery-zip.sh
+  # rootfs + recovery zip (as root; needs the aarch64 cross toolchain,
+  # mkbootimg and qemu-user-static for the aarch64 chroot)
+  sudo scripts/build-recovery-zip.sh
 
   # BOOT image (uniLoader, kernel + dtb + initramfs embedded)
   uniloader/build-boot.sh

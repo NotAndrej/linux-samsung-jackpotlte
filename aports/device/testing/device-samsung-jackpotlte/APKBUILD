@@ -8,10 +8,11 @@ url="https://github.com/NotAndrej/linux-samsung-jackpotlte"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck pmb:kconfigcheck-community"
-depends="postmarketos-base linux-samsung-jackpotlte mkbootimg dbus"
+depends="postmarketos-base linux-samsung-jackpotlte mkbootimg dbus alsa-utils pulseaudio-utils"
 makedepends="devicepkg-dev"
 source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	jackpotlte-led.sh jackpotlte-led.service
+	jackpotlte-audio.sh jackpotlte-audio.service 50-jackpotlte.conf
 	pmos@local-6b13d0a3.rsa.pub device-samsung-jackpotlte.post-install"
 install="$pkgname.post-install"
 subpackages="$pkgname-nonfree-firmware:nonfree_firmware"
@@ -30,6 +31,17 @@ package() {
 		"$pkgdir/usr/libexec/jackpotlte-led"
 	install -Dm644 "$startdir/jackpotlte-led.service" \
 		"$pkgdir/usr/lib/systemd/system/jackpotlte-led.service"
+	# ABOX routes + a direct RDMA0 sink: the generic card profile only has a
+	# headphones port and the kernel does not set the ABOX muxes.
+	install -Dm755 "$startdir/jackpotlte-audio.sh" \
+		"$pkgdir/usr/libexec/jackpotlte-audio"
+	install -Dm644 "$startdir/jackpotlte-audio.service" \
+		"$pkgdir/usr/lib/systemd/user/jackpotlte-audio.service"
+	install -Dm644 "$startdir/50-jackpotlte.conf" \
+		"$pkgdir/etc/pulse/daemon.conf.d/50-jackpotlte.conf"
+	mkdir -p "$pkgdir/usr/lib/systemd/user/default.target.wants"
+	ln -s ../jackpotlte-audio.service \
+		"$pkgdir/usr/lib/systemd/user/default.target.wants/jackpotlte-audio.service"
 	install -Dm644 "$startdir/pmos@local-6b13d0a3.rsa.pub" \
 		"$pkgdir/etc/apk/keys/pmos@local-6b13d0a3.rsa.pub"
 	mkdir -p "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
@@ -53,4 +65,7 @@ e76cd9138a6c6191574ec6005f7c45530c737a3c576a443caedd43b0da52f6fb96842a903e1f9c82
 977f30aaaaa1049c26d2cf3e2d49389a1177540e51f87751311f1aac74e036b3a42067a87552eeb2118094e81e7582c956f0c56714546b0752e09dbea596c4ef  jackpotlte-led.service
 32cc0091a02da2e5dd17c094dc154a8ead306f00c573b396bcfadd1d801381149db1f29206fd5de2e83b66214cec6430f5d1cd49d1035ba45a78c4484c2ec502  pmos@local-6b13d0a3.rsa.pub
 b3c9ab803f1751b3ab698e25243b4c72c1579ab29c4477bd70119b3e45df9a46472ec9ba70a2748083e907fa567f542fb0db51e4180a6ecb051925560031fed1  device-samsung-jackpotlte.post-install
+7e4dfab3c104b1febbe2b816901fadc63df6dd0bc4f14633b3a2444b30ee00bb6e26abd30db046a635bcbe3982dcb4ee2ba9eae63f4808123588bb69f073d828  jackpotlte-audio.sh
+49ccfc99a47492e288029b3f80a87e31cfd19e45a991d6119c68287902b2847dbb4ea138ec0704a4fc8659ee8f9b38b20225d9c4a3b246a5d1857ccea0ed00a4  jackpotlte-audio.service
+e941622a0495ad640e93bcc02cde7b29a481235cf0a38f3c4c2782d586a97744466d15035de109981ede1e0eacf5c63de65dcd62824f2c1304de0bf8d7d2e465  50-jackpotlte.conf
 "

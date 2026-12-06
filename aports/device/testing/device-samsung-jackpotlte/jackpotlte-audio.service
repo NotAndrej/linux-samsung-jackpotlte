@@ -1,0 +1,12 @@
+[Unit]
+Description=jackpotlte ABOX audio routing
+After=pulseaudio.service
+Wants=pulseaudio.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/jackpotlte-audio
+RemainAfterExit=yes
+
+[Install]
+WantedBy=default.target

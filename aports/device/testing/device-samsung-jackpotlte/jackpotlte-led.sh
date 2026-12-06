@@ -22,6 +22,14 @@ set -u
 
 RUN=/run/jackpotlte-led
 LED="${LED:-/sys/class/leds/s2mu004:rgb}"
+# The gauge registers as "s2mu005-fuel-gauge", not as "battery": pick the
+# supply that reports type=Battery instead of hardcoding a name.
+if [ -z "${BAT:-}" ]; then
+	for s in /sys/class/power_supply/*; do
+		[ -r "$s/type" ] && [ "$(cat "$s/type" 2>/dev/null)" = Battery ] \
+			&& BAT="$s" && break
+	done
+fi
 BAT="${BAT:-/sys/class/power_supply/battery}"
 
 LOW_CAP=${LOW_CAP:-15}

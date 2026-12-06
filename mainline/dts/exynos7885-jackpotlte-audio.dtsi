@@ -43,9 +43,15 @@
 		#size-cells = <1>;
 		ranges;
 		pinctrl-names = "default", "idle";
-		pinctrl-0 = <&aud_codec_mclk &aud_codec_bus &aud_spk_bus &aud_loopback_bus>;
+		/*
+		 * gpg2-1 (aud_dmic) powers the built-in digital microphones.
+		 * Without it the DMIC paths of the COD3035X are clocked but
+		 * their data lines read back all zeros.
+		 */
+		pinctrl-0 = <&aud_codec_mclk &aud_codec_bus &aud_spk_bus &aud_loopback_bus
+			     &aud_dmic_on>;
 		pinctrl-1 = <&aud_codec_mclk_idle &aud_codec_bus_idle &aud_spk_bus_idle
-			     &aud_loopback_bus_idle>;
+			     &aud_loopback_bus_idle &aud_dmic_off>;
 		ipc_tx_offset = <0x22000>;
 		ipc_rx_offset = <0x22300>;
 		ipc_tx_ack_offset = <0x222fc>;

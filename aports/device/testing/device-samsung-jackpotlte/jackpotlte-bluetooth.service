@@ -1,0 +1,12 @@
+[Unit]
+Description=jackpotlte Bluetooth (SCSC Maxwell) bring-up
+After=bluetooth.service
+Wants=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/jackpotlte-bluetooth
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

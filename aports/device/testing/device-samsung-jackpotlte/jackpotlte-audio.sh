@@ -17,6 +17,14 @@ amixer -c0 sset 'ABOX SPUS OUT0' SIFS1 >/dev/null 2>&1
 amixer -c0 sset 'ABOX SIFS1' 'SPUS OUT0' >/dev/null 2>&1
 amixer -c0 sset 'ABOX UAIF SPK3' SIFS1 >/dev/null 2>&1
 
+# Capture: NSRC0 powers up as RESERVED, which leaves WDMA1 without a back end
+# (the PCM open fails with EINVAL). The built-in mic is DMIC1 on IN1L.
+amixer -c0 sset 'ABOX NSRC0' 'UAIF0' >/dev/null 2>&1
+amixer -c0 sset 'DMIC1 DMIC1 On' on >/dev/null 2>&1
+amixer -c0 sset 'DMICL Mux1' 'DMIC1R DMIC1L' >/dev/null 2>&1
+amixer -c0 sset 'DMICR Mux1' 'DMIC1R DMIC1R' >/dev/null 2>&1
+amixer -c0 sset 'DMIC1' 7 >/dev/null 2>&1
+
 command -v pactl >/dev/null 2>&1 || exit 0
 pactl unload-module module-suspend-on-idle 2>/dev/null
 pactl unload-module module-alsa-card 2>/dev/null

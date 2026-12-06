@@ -13,7 +13,7 @@ options="!check !archcheck !tracedeps"
 
 _repo="linux-samsung-jackpotlte"
 _commit="main"
-_files="mx mx140.bin mx140_wlan.hcf mx140_bt.hcf calliope_sram.bin calliope_dram.bin Tfa9872.cnt tfadsp.bin"
+_files="mx mx140.bin mx140_wlan.hcf mx140_bt.hcf calliope_sram.bin calliope_dram.bin Tfa9872.cnt tfadsp.bin ssp_stmf410_a2018.fw ssp_stmf410_a2018_O.fw ssp_stmf410_a2018_P.fw ssp_crashed.fw"
 
 source="$_repo-$_commit.tar.gz::https://github.com/NotAndrej/$_repo/archive/$_commit.tar.gz"
 
@@ -27,6 +27,12 @@ package() {
 	# /lib/firmware path (the G3D clock hangs off <&acpm_ipc 4>).
 	install -Dm644 "$srcdir/$_repo-$_commit/firmware/exynos7885_acpm_fvp.fw" \
 		"$pkgdir/lib/firmware/exynos7885_acpm_fvp.fw"
+	# the STM32F410 sensor hub is request_firmware()'d from the default path
+	for f in ssp_stmf410_a2018.fw ssp_stmf410_a2018_O.fw \
+		 ssp_stmf410_a2018_P.fw ssp_crashed.fw; do
+		install -Dm644 "$srcdir/$_repo-$_commit/firmware/$f" \
+			"$pkgdir/lib/firmware/$f"
+	done
 }
 
 sha512sums=""

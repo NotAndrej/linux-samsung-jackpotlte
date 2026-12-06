@@ -309,14 +309,12 @@ CONFIG_SCSC_WLAN_SG=y
 CONFIG_SCSC_WLAN_PSCHED_AMSDU=y
 CONFIG_SCSC_WLAN_HIP_SUPPORT_SCATTER_GATHER_API=y
 
-# Accelerometer ST LIS2DS12 on USI2 HSI2C1 (screen rotation: t510-rotate)
+# Sensors: the accelerometer/gyro/mag/light/prox/baro are behind the SSP hub
 CONFIG_EXYNOS_USI=y
 CONFIG_I2C_EXYNOS5=y
 CONFIG_IIO=y
 CONFIG_IIO_BUFFER=y
 CONFIG_IIO_TRIGGERED_BUFFER=y
-CONFIG_IIO_ST_ACCEL_3AXIS=y
-CONFIG_IIO_ST_ACCEL_I2C_3AXIS=y
 
 # Sound: Samsung ABOX (it powers its DSP from runtime PM), the board's card
 # with the COD3035X codec and the TFA9872 (TFA2) speaker amplifier

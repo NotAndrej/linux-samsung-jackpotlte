@@ -12,6 +12,15 @@ configs/jackpotlte_defconfig. Our change (uniLoader-jackpotlte.patch) renders
 the boot art at the largest integer scale that fits the 1080-wide panel, so
 the logo does not wrap.
 
+Charging mode
+-------------
+When a charger turns the device on, S-Boot starts the kernel in its charging
+mode; the DTB it passes in x0 then says androidboot.mode=charger. uniLoader
+reads that from S-Boot's DTB, reads the charge from the S2MU004 fuel gauge
+(i2c_0, 0x3b), shows it on the panel and stays there: the kernel is not
+started. Holding the power key boots the system; INFORM2 is set to
+SEC_POWER_RESET on every boot so a plain reboot on a charger stays a reboot.
+
 Build
 -----
     uniloader/build-boot.sh

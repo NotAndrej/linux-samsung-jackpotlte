@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: NotAndrej <notandrej@users.noreply.github.com>
+Subject: [PATCH] iio: ssp: reset the sensor hub before the firmware check
+
+The mainline SSP core expects the bootloader to have left the sensor
+hub running, so it never touches the MCU reset line at probe: it only
+toggles it from the watchdog work.  On the Galaxy A8 (2018) the STM32F
+hub does not answer the AP<->MCU handshake, so the very first
+ssp_check_lines() times out:
+
+  sensorhub spi0.0: ssp_check_lines:timeout, hw ack wait fail 0
+  sensorhub spi0.0: ssp_get_firmware_rev - transfer fail -110
+  sensorhub spi0.0: SSP_INVALID_REVISION
+  sensorhub spi0.0: Probe failed!
+
+Downstream (drivers/sensorhub/stm32/ssp_dev.c) instead toggles
+mcu-reset, waits, and only then calls check_fwbl().  Do the same at the
+start of ssp_probe().  The reset line idles deasserted, so this is
+harmless when the hub is already running.
+
+This is what makes the accelerometer/gyroscope/magnetometer/light/
+proximity/barometer (all behind the hub) reachable on jackpotlte.
+
+Signed-off-by: NotAndrej <notandrej@users.noreply.github.com>
+---
+ drivers/iio/common/ssp_sensors/ssp_dev.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/drivers/iio/common/ssp_sensors/ssp_dev.c b/drivers/iio/common/ssp_sensors/ssp_dev.c
+--- a/drivers/iio/common/ssp_sensors/ssp_dev.c
++++ b/drivers/iio/common/ssp_sensors/ssp_dev.c
+@@ -547,6 +547,17 @@ static int ssp_probe(struct spi_device *spi)
+ 	/* just to avoid unbalanced irq set wake up */
+ 	enable_irq_wake(data->spi->irq);
+ 
++	/*
++	 * The bootloader does not always leave the hub able to answer the
++	 * AP<->MCU handshake (ssp_check_lines then times out on the first
++	 * transfer, as seen on the Galaxy A8 (2018)); the vendor driver
++	 * resets the MCU before reading its firmware revision.  Do the same.
++	 * The reset line idles deasserted, so this is harmless when the hub is
++	 * already running.
++	 */
++	ssp_toggle_mcu_reset_gpio(data);
++	msleep(SSP_SW_RESET_TIME);
++
+ 	data->fw_dl_state = ssp_check_fwbl(data);
+ 	if (data->fw_dl_state == SSP_FW_DL_STATE_NONE) {
+ 		ret = ssp_initialize_mcu(data);
+-- 
+2.56.1

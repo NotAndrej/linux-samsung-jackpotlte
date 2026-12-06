@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: NotAndrej <notandrej@users.noreply.github.com>
+Subject: [PATCH] arm64: dts: exynos7885: reserve the ACPM ECT table at 0x90000000
+
+S-Boot leaves the Exynos Characteristic Table (DVFS levels and
+voltages) at 0x90000000, inside the first RAM bank. The ACPM fvp plugin
+reads it over its whole lifetime, so the kernel must never allocate over
+it: reserve 0x19000 bytes no-map, as exynos7904-gta3xlwifi.dts already
+does.
+
+---
+--- a/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte.dts
+@@ -35,6 +35,22 @@
+ 		      <0x8 0x80000000 0x80000000>;
+ 	};
+ 
++	reserved-memory {
++		#address-cells = <2>;
++		#size-cells = <1>;
++		ranges;
++
++		/*
++		 * Exynos Characteristic Table placed by S-Boot (DVFS levels,
++		 * voltages); the ACPM fvp plugin reads it, so the kernel and
++		 * its bootloader must not touch 0x90000000.
++		 */
++		ect@90000000 {
++			reg = <0x0 0x90000000 0x19000>;
++			no-map;
++		};
++	};
++
+ 	gpio-keys {
+ 		compatible = "gpio-keys";
+ 		pinctrl-names = "default";
+-- 
+2.56.1
+

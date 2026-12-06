@@ -435,6 +435,9 @@ static int sr846_init_controls(struct sr846 *sr846)
 						 V4L2_CID_LINK_FREQ,
 						 ARRAY_SIZE(sr846_link_freq_menu) - 1,
 						 0, sr846_link_freq_menu);
+	/* Set per mode; keep __v4l2_ctrl_handler_setup() out of s_ctrl(). */
+	if (sr846->link_freq)
+		sr846->link_freq->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
 	sr846->pixel_rate = v4l2_ctrl_new_std(ctrl_hdlr, &sr846_ctrl_ops,
 					      V4L2_CID_PIXEL_RATE,

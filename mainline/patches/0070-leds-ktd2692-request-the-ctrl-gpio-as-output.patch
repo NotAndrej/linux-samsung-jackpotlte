@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: chelovechishee <261262090+chelovechishee@users.noreply.github.com>
+Subject: [PATCH] leds: ktd2692: request the ExpressWire CTRL GPIO as output
+
+gpiod_set_value() returns -EPERM unless the descriptor is flagged as an
+output, so with GPIOD_ASIS every ExpressWire write was dropped and the
+torch/flash never lit.  Request the CTRL GPIO with GPIOD_OUT_HIGH, the
+ExpressWire idle level, like the KTD2801 backlight driver does.
+---
+ drivers/leds/flash/leds-ktd2692.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/leds/flash/leds-ktd2692.c b/drivers/leds/flash/leds-ktd2692.c
+--- a/drivers/leds/flash/leds-ktd2692.c
++++ b/drivers/leds/flash/leds-ktd2692.c
+@@ -215,7 +215,7 @@ static int ktd2692_parse_dt(struct ktd2692_context *led, struct device *dev,
+ 	if (!np)
+ 		return -ENXIO;
+ 
+-	led->props.ctrl_gpio = devm_gpiod_get(dev, "ctrl", GPIOD_ASIS);
++	led->props.ctrl_gpio = devm_gpiod_get(dev, "ctrl", GPIOD_OUT_HIGH);
+ 	ret = PTR_ERR_OR_ZERO(led->props.ctrl_gpio);
+ 	if (ret)
+ 		return dev_err_probe(dev, ret, "cannot get ctrl-gpios\n");
+-- 
+2.53.0

@@ -303,27 +303,6 @@ index 97248466d..7a8afe401 100644
  		pmu_system_controller: system-controller@11c80000 {
  			compatible = "samsung,exynos7885-pmu",
  				     "samsung,exynos7-pmu", "syscon";
-diff --git a/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts b/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-index 665ace8f1..b942511af 100644
---- a/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-+++ b/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-@@ -62,6 +62,16 @@ sec-debug-magic@80000000 {
- 		 * the mainline console shows up as /sys/fs/pstore/pmsg-ramoops-0
- 		 * and a panic as dmesg-ramoops-0.
- 		 */
-+		/*
-+		 * Exynos Characteristic Table placed by S-Boot (DVFS levels,
-+		 * voltages); the ACPM DVFS plugins read it, so the wrapper must
-+		 * not load the kernel here.
-+		 */
-+		ect@90000000 {
-+			reg = <0x0 0x90000000 0x19000>;
-+			no-map;
-+		};
-+
- 		ramoops@91500000 {
- 			compatible = "ramoops";
- 			reg = <0x0 0x91500000 0x8000>;
 diff --git a/drivers/clk/samsung/clk-acpm.c b/drivers/clk/samsung/clk-acpm.c
 index 7680bc8c5..6b343b56f 100644
 --- a/drivers/clk/samsung/clk-acpm.c

@@ -77,24 +77,3 @@ index f115a51b9..97248466d 100644
  			reg = <0x1>;
  			enable-method = "psci";
  		};
-diff --git a/drivers/input/touchscreen/stm-fts1ba90a.c b/drivers/input/touchscreen/stm-fts1ba90a.c
-index 66555c8d1..a5138fc8c 100644
---- a/drivers/input/touchscreen/stm-fts1ba90a.c
-+++ b/drivers/input/touchscreen/stm-fts1ba90a.c
-@@ -298,8 +298,11 @@ static int fts_probe(struct i2c_client *client)
- 	input_set_abs_params(ts->input, ABS_MT_TOOL_TYPE, 0, MT_TOOL_MAX, 0, 0);
- 	touchscreen_parse_properties(ts->input, true, &ts->prop);
- 
--	ret = input_mt_init_slots(ts->input, FTS_MAX_FINGERS,
--				  INPUT_MT_DIRECT | INPUT_MT_DROP_UNUSED);
-+	/*
-+	 * No INPUT_MT_DROP_UNUSED: the controller only reports fingers that
-+	 * changed, a finger at rest stays down until its release event.
-+	 */
-+	ret = input_mt_init_slots(ts->input, FTS_MAX_FINGERS, INPUT_MT_DIRECT);
- 	if (ret)
- 		return ret;
- 
--- 
-2.53.0
-

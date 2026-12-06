@@ -19,33 +19,6 @@ Co-Authored-By: Claude <noreply@anthropic.com>
  drivers/power/supply/s2m-charger.c            | 155 +++++++++++++++++-
  4 files changed, 169 insertions(+), 10 deletions(-)
 
-diff --git a/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts b/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-index 40be269eb..c94c9f9bb 100644
---- a/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-+++ b/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-@@ -368,9 +368,21 @@ fuel-gauge@3b {
- 	};
- };
- 
--/* S2MU005 charger/MUIC/flash at 0x3d */
- &i2c_1 {
- 	status = "okay";
-+
-+	/*
-+	 * S2MU005 charger/MUIC/flash. No muic node: the USB-C port is behind
-+	 * the S2MM005 CC controller; the charger driver reads the MUIC's BC1.2
-+	 * result itself.
-+	 */
-+	pmic@3d {
-+		compatible = "samsung,s2mu005-pmic";
-+		reg = <0x3d>;
-+		interrupt-parent = <&gpa2>;
-+		interrupts = <2 IRQ_TYPE_LEVEL_LOW>;
-+		monitored-battery = <&battery>;
-+	};
- };
- 
- &usi2 {
 diff --git a/drivers/mfd/sec-common.c b/drivers/mfd/sec-common.c
 index 6eedef60b..3aa1568a9 100644
 --- a/drivers/mfd/sec-common.c

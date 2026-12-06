@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: NotAndrej <notandrej@users.noreply.github.com>
+Subject: [PATCH] net: wireless: scsc: quieten the per-scan info messages
+
+slsi_mlme_add_scan() and slsi_scan_complete() print one KERN_INFO line
+per scan, every ~20 s while roaming. They are only useful with the
+driver's debug logging; move them to SLSI_NET_DBG3 (SLSI_MLME), which is
+compiled out unless CONFIG_SCSC_WLAN_DEBUG is set.
+
+---
+--- a/drivers/net/wireless/scsc/mlme.c
++++ b/drivers/net/wireless/scsc/mlme.c
+@@ -1471,8 +1471,8 @@
+ 		return -EINVAL;
+ 
+ 	WARN_ON(!SLSI_MUTEX_IS_LOCKED(ndev_vif->scan_mutex));
+-	SLSI_INFO(sdev, "scan started for id:0x%x, n_channels:%d, n_ssids:%d, scan_type:%d\n",
+-		  (ndev_vif->ifnum << 8 | SLSI_SCAN_HW_ID), n_channels, n_ssids, scan_type);
++	SLSI_NET_DBG3(dev, SLSI_MLME, "scan started for id:0x%x, n_channels:%d, n_ssids:%d, scan_type:%d\n",
++		      (ndev_vif->ifnum << 8 | SLSI_SCAN_HW_ID), n_channels, n_ssids, scan_type);
+ 
+ 	alloc_data_size += sizeof(scan_timing_ie) +
+ 					ies_len +
+--- a/drivers/net/wireless/scsc/rx.c
++++ b/drivers/net/wireless/scsc/rx.c
+@@ -1006,7 +1006,7 @@
+ 		}
+ 		scan = slsi_dequeue_cached_scan_result(&ndev_vif->scan[scan_id], result_count);
+ 	}
+-	SLSI_INFO(sdev, "Scan count:%d APs\n", scan_results_count);
++	SLSI_NET_DBG3(dev, SLSI_MLME, "Scan count:%d APs\n", scan_results_count);
+ 	SLSI_NET_DBG3(dev, SLSI_MLME, "interface:%d, scan_id:%d,%s\n", ndev_vif->ifnum, scan_id,
+ 		      more_than_max_count ? "Scan results overflow" : "");
+ 	slsi_roam_channel_cache_prune(dev, SLSI_ROAMING_CHANNEL_CACHE_TIMEOUT);
+-- 
+2.56.1
+

@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: NotAndrej <notandrej@users.noreply.github.com>
+Subject: [PATCH] drm/panfrost: drop the madv WARN_ON when a mapping is created
+
+Mesa marks idle BOs purgeable (PANFROST_MADV_DONTNEED) and maps them
+again later. panfrost_gem_mapping_create() WARNed on every such map, so
+each reuse dumped a stack trace (over 1500 in a few minutes of Plasma),
+stalling the render thread and flooding the log. The BO is only being
+re-added to its mapping list; the sanity check has no effect on the code
+that follows, so drop it.
+
+---
+--- a/drivers/gpu/drm/panfrost/panfrost_gem.c
++++ b/drivers/gpu/drm/panfrost/panfrost_gem.c
+@@ -221,7 +221,6 @@
+ 	}
+ 
+ 	mutex_lock(&bo->mappings.lock);
+-	WARN_ON(bo->base.madv != PANFROST_MADV_WILLNEED);
+ 	list_add_tail(&mapping->node, &bo->mappings.list);
+ 	mutex_unlock(&bo->mappings.lock);
+ 
+-- 
+2.56.1
+

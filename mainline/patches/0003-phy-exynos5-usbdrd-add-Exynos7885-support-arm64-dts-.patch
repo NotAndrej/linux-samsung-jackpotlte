@@ -93,30 +93,6 @@ index 6b994b487..20c28f6ba 100644
  		serial_0: serial@13800000 {
  			compatible = "samsung,exynos7885-uart",
  				     "samsung,exynos5433-uart";
-diff --git a/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts b/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-index 543c9c21b..ddcbf1ae6 100644
---- a/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-+++ b/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-@@ -149,6 +149,19 @@ &oscclk {
- 	clock-frequency = <26000000>;
- };
- 
-+&usbdrd {
-+	status = "okay";
-+};
-+
-+&usbdrd_dwc3 {
-+	/* VBUS and role come from the S2MM005 CCIC, not supported yet */
-+	dr_mode = "peripheral";
-+};
-+
-+&usbdrd_phy {
-+	status = "okay";
-+};
-+
- &pinctrl_alive {
- 	key_volup: key-volup-pins {
- 		samsung,pins = "gpa1-5";
 diff --git a/drivers/phy/samsung/phy-exynos5-usbdrd.c b/drivers/phy/samsung/phy-exynos5-usbdrd.c
 index 8711a3b62..9aed922ad 100644
 --- a/drivers/phy/samsung/phy-exynos5-usbdrd.c

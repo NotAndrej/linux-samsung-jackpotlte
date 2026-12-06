@@ -16,57 +16,6 @@ Co-Authored-By: Claude <noreply@anthropic.com>
  4 files changed, 153 insertions(+)
  create mode 100644 sound/soc/samsung/gta3xl.c
 
-diff --git a/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts b/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-index deba8db64..e046061ce 100644
---- a/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-+++ b/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-@@ -190,6 +190,7 @@ abox_gic: abox-gic@14af0000 {
- 
- 	abox: abox@14a50000 {
- 		compatible = "samsung,abox";
-+		sound-name-prefix = "ABOX";
- 		reg = <0x0 0x14a50000 0x10000>, <0x0 0x14820000 0x10000>,
- 		      <0x0 0x14b00000 0x28000>;
- 		reg-names = "sfr", "sysreg", "sram";
-@@ -325,6 +326,12 @@ abox_wdma_4: abox-wdma@14a52400 {
- 		};
- 	};
- 
-+	sound {
-+		compatible = "samsung,gta3xlwifi-sound";
-+		samsung,abox-rdma = <&abox_rdma_0>;
-+		samsung,speaker-amps = <&speaker_right>, <&speaker_left>;
-+	};
-+
- 	gpio-keys {
- 		compatible = "gpio-keys";
- 		pinctrl-names = "default";
-@@ -377,6 +384,25 @@ accelerometer@1d {
- 	};
- };
- 
-+&i2c_3 {
-+	status = "okay";
-+
-+	/* TFA9896 speaker amplifiers on UAIF3, used without their DSP */
-+	speaker_right: audio-codec@34 {
-+		compatible = "nxp,tfa9896";
-+		reg = <0x34>;
-+		#sound-dai-cells = <0>;
-+		sound-name-prefix = "SpkR";
-+	};
-+
-+	speaker_left: audio-codec@35 {
-+		compatible = "nxp,tfa9896";
-+		reg = <0x35>;
-+		#sound-dai-cells = <0>;
-+		sound-name-prefix = "SpkL";
-+	};
-+};
-+
- &i2c_4 {
- 	clock-frequency = <400000>;
- 	status = "okay";
 diff --git a/sound/soc/samsung/Kconfig b/sound/soc/samsung/Kconfig
 index 1f5a0d2aa..914b076ad 100644
 --- a/sound/soc/samsung/Kconfig

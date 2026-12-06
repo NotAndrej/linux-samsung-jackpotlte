@@ -63,45 +63,6 @@ index 8140994ee..bc544d005 100644
  	};
  };
  
-diff --git a/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts b/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-index e046061ce..fa63c4475 100644
---- a/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-+++ b/arch/arm64/boot/dts/exynos/exynos7904-gta3xlwifi.dts
-@@ -108,7 +108,7 @@ abox@e9400000 {
- 			no-map;
- 		};
- 
--		framebuffer@ec000000 {
-+		boot_fb: framebuffer@ec000000 {
- 			reg = <0x0 0xec000000 0x1400000>;
- 			no-map;
- 		};
-@@ -140,7 +140,7 @@ tsp_dvdd: regulator-tsp-dvdd {
- 	};
- 
- 	/* panel brightness through the DSIM left running by S-Boot */
--	backlight@14870000 {
-+	backlight: backlight@14870000 {
- 		compatible = "samsung,gta3xlwifi-backlight";
- 		reg = <0x0 0x14870000 0x100>;
- 	};
-@@ -596,3 +596,16 @@ reboot-mode {
- 		mode-recovery = <0x12345674>;
- 	};
- };
-+
-+&decon {
-+	memory-region = <&boot_fb>;
-+	backlight = <&backlight>;
-+	/* 10.1" 16:10 panel */
-+	width-mm = <136>;
-+	height-mm = <217>;
-+	status = "okay";
-+};
-+
-+&gpu {
-+	status = "okay";
-+};
 diff --git a/drivers/clk/samsung/clk-acpm.c b/drivers/clk/samsung/clk-acpm.c
 index 6b343b56f..1545caa49 100644
 --- a/drivers/clk/samsung/clk-acpm.c

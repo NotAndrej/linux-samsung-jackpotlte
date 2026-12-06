@@ -373,6 +373,9 @@ static int s5k2p6_init_controls(struct s5k2p6 *s5k2p6)
 					ARRAY_SIZE(s5k2p6_link_freq_menu) - 1,
 					mode->link_freq_idx,
 					s5k2p6_link_freq_menu);
+	/* Set per mode; keep __v4l2_ctrl_handler_setup() out of s_ctrl(). */
+	if (s5k2p6->link_freq)
+		s5k2p6->link_freq->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
 	s5k2p6->pixel_rate = v4l2_ctrl_new_std(ctrl_hdlr, &s5k2p6_ctrl_ops,
 					       V4L2_CID_PIXEL_RATE,

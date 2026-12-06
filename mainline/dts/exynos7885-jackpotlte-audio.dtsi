@@ -26,10 +26,7 @@
 
 	abox_gic: abox-gic@14af0000 {
 		compatible = "samsung,abox_gic";
-		/* ABOX stays off until a DSP boot is verified on hardware. The
-		 * 0x0 fetch was the SysMMU layout (see sysmmu_abox); a DSP that
-		 * fails now leaves ABOX off instead of soft-locking. */
-		status = "disabled";
+		status = "okay";
 		reg = <0x0 0x14af1000 0x1000>, <0x0 0x14af2000 0x1004>;
 		reg-names = "gicd", "gicc";
 		interrupts = <GIC_SPI 119 IRQ_TYPE_LEVEL_HIGH>;
@@ -37,7 +34,7 @@
 
 	abox: abox@14a50000 {
 		compatible = "samsung,abox";
-		status = "disabled";
+		status = "okay";
 		sound-name-prefix = "ABOX";
 		reg = <0x0 0x14a50000 0x10000>, <0x0 0x14820000 0x10000>,
 		      <0x0 0x14b00000 0x28000>;

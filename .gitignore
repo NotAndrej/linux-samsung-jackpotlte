@@ -4,7 +4,7 @@
 /out/
 /rootfs/
 /mainline/out/
-/mainline/minimal_sboot_wrapper/
+
 /alpine/out/
 /gpu/mesa-*/
 __pycache__/

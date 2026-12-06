@@ -188,8 +188,7 @@ mainline has no audio channel at all — the codec driver alone is useless (see
 - By default the boot shows the kernel and systemd log on screen. `SPLASH=1
   mainline/make-boot.sh` — `quiet loglevel=3 splash`: with
   `FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER` the S-Boot logo stays until Plymouth
-  (xubuntu-logo theme, frame-buffer renderer, no rotation). `FB_MARK=1` — the
-  wrapper's green mark.
+  (xubuntu-logo theme, frame-buffer renderer, no rotation). 
 
 ## Performance
 
@@ -282,9 +281,8 @@ optional). The APM SRAM takes 32-bit accesses only.
   Panfrost wait for its clocks; once the root is mounted,
   `t510-firmware.service` re-probes it (`/sys/bus/platform/drivers_probe`).
 - fvp reads the ECT table that S-Boot puts into DRAM at `0x90000000`
-  (`PARA002s`). The wrapper used to copy the kernel there — the plugin crashed
-  (`hard_fault` in the ACPM log). Now the kernel goes to `0xA0000000`
-  (`KERNEL_LOAD`), and the ECT is reserved in the DT.
+  (`PARA002s`). The kernel is loaded at `0xA0000000` (`CONFIG_PAYLOAD_ENTRY`), so the
+  ECT at `0x90000000` stays intact; it is also reserved in the DT.
 - fvp does not answer `FREQ_GET` (reply `...ffff`): `clk-acpm` remembers the
   last frequency it set, starting with S-Boot's.
 - Domains: 0 MIF, 1 INT, 2 CPUCL0 = A73 (936–1768 MHz), 3 CPUCL1 = A53
@@ -537,49 +535,17 @@ ABOX DSP, whose Bluetooth side is not ported.
 
 ## How it boots
 
-S-Boot loads from `boot.img` not the kernel but
-[minimal_sboot_wrapper](https://github.com/VDavid003/minimal_sboot_wrapper)
-(`make-boot.sh` clones it into `minimal_sboot_wrapper/`, our changes are
-`patches/sboot-wrapper.patch`): the wrapper ignores S-Boot's DTB and command
-line, copies `Image` to `0xA0000000` and starts it with its own DTB. S-Boot
-loads the ramdisk at `0x11000000`, so `INITRD_START/END` must match that
-(`make-boot.sh` sets the end to the exact size).
+S-Boot cannot load a mainline `Image` with its own DTB. `uniloader/build-boot.sh`
+clones [uniLoader](https://github.com/ivoszbg/uniLoader) at a pinned commit and
+applies `uniloader/uniLoader-jackpotlte.patch`, embeds `Image` + DTB and packs
+the result as the `boot.img` "kernel". The kernel package does the same at build
+time. Our changes:
 
-Our changes to the wrapper:
-- `INITRD_START/END` — the exact size of the initramfs;
-- `KERNEL_LOAD` — where the kernel is copied (keeps S-Boot's ECT at `0x90000000`);
-- `FB_MARK=0xEC000000` — a green bar at the top of the screen: the wrapper got control;
-- `SEC_REBOOT_REASON_RESET` — INFORM2/INFORM3 set to "normal reboot" (did not
-  help to get out of RECOVERY, see below, but does no harm);
-- `CHARGER_MODE` — S-Boot's boot mode carried over (below); `boot.S` keeps
-  S-Boot's x0 (its DTB) for it, and the C code is built with
-  `-mcmodel=tiny`, so its strings are found with `adr` at any load address;
-- `cpp -undef` — otherwise the path `linux-7.3` turns into `1-7.3`.
-
-### The charging screen
-
-When a charger turns the tablet on, S-Boot shows its battery icon (no
-number: that is S-Boot's own, and it stays while the battery is too low to
-start a kernel) and then starts the kernel in its charging mode: the command
-line in its DTB says `androidboot.mode=charger`. Samsung's own kernel then
-showed the charging animation; ours started the system, so a charger turned
-the tablet on by itself. The wrapper now looks for `androidboot.mode=charger`
-in S-Boot's DTB and turns `t510.boot=normal` of our command line into
-`t510.boot=charge` (same length, the DTB needs no other change), and
-`initramfs/init` runs `t510-charger` (`tools/charger.c`, static, built by
-`make-boot.sh`) before it touches the eMMC: the battery with its charge in
-per cent and a flash while charging, the screen off after 15 s, on again with
-a press of the power key. The key held for 1.5 s goes on with the boot;
-unplugging the charger powers the tablet off after 3 s.
-
-A shutdown with a charger in did the same: the PMIC powered the tablet back
-on and the system came up again. S-Boot decides between a reboot and its
-charging mode by INFORM2 (`0x11C80808`): `SEC_POWER_RESET` (`0x12345678`,
-which the wrapper sets on every boot) is a reboot. Samsung's kernel, told to
-power off on a charger, clears it and resets instead. Here
-`/usr/lib/systemd/system-shutdown/t510-charging` restarts with
-`reboot(2)` and the argument `charge` when the charger is online, and the PMU
-driver clears INFORM2 for that argument (patch 0053).
+- `CONFIG_PAYLOAD_ENTRY=0xA0000000` — keeps S-Boot's ECT table at `0x90000000`
+  intact (the kernel used to be copied over it, which broke cpufreq);
+- `CONFIG_RAMDISK_NO_COPY` — the packaged kernel lets S-Boot load the initramfs
+  at `0x11000000` and passes that address through;
+- `CONFIG_LOGLEVEL=3` — no `[INFO]` text on the panel.
 
 ## Building and flashing
 
@@ -649,8 +615,7 @@ LC_ALL=C comm -13 <(grep ^CONFIG /tmp/no.config | LC_ALL=C sort) <(grep ^CONFIG 
 ## Pitfalls
 
 - **Do not put mainline into RECOVERY**: after `reboot recovery` S-Boot booted
-  recovery after every reset (boot loop), and resetting INFORM3 in the wrapper
-  did not help. Cured by flashing the stock recovery and "Reboot system now"
+  recovery after every reset (boot loop), and resetting INFORM3 did not help. Cured by flashing the stock recovery and "Reboot system now"
   in it. `param` holds only a boot log then (`N,`/`R,` around `0x700E90`).
 - `systemctl reboot recovery` does not work, use `--reboot-argument=`.
 - A background command in an ssh session dies with it — use `systemd-run`.

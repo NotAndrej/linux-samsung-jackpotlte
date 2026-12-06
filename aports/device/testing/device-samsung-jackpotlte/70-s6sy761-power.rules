@@ -1,0 +1,3 @@
+# Do not runtime-suspend the S6SY761: in sleep it stops asserting its IRQ,
+# so nothing can wake it and the panel stops responding until a power cycle.
+ACTION=="add", SUBSYSTEM=="i2c", KERNEL=="4-0048", ATTR{power/control}="on"

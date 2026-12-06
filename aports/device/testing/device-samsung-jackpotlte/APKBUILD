@@ -12,7 +12,7 @@ depends="postmarketos-base linux-samsung-jackpotlte mkbootimg dbus alsa-utils pu
 makedepends="devicepkg-dev"
 source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	jackpotlte-led.sh jackpotlte-led.service
-	jackpotlte-audio.sh jackpotlte-audio.service 50-jackpotlte.conf kwinrc
+	jackpotlte-audio.sh jackpotlte-audio.service 50-jackpotlte.conf kwinrc 70-s6sy761-power.rules
 	jackpotlte-bluetooth.sh jackpotlte-bluetooth.service
 	pmos@local-6b13d0a3.rsa.pub device-samsung-jackpotlte.post-install"
 install="$pkgname.post-install"
@@ -43,6 +43,8 @@ package() {
 	# Plasma Mobile: the G71 has AFBC off, so skip the heavy effects
 	install -Dm644 "$startdir/kwinrc" \
 		"$pkgdir/etc/skel/.config/kwinrc"
+	install -Dm644 "$startdir/70-s6sy761-power.rules" \
+		"$pkgdir/usr/lib/udev/rules.d/70-s6sy761-power.rules"
 	# Bluetooth: the SCSC BT service client is behind the wlbt core, so hci0
 	# only appears after userspace sets the address and the enable parameter
 	install -Dm755 "$startdir/jackpotlte-bluetooth.sh" \
@@ -70,6 +72,7 @@ nonfree_firmware() {
 }
 
 sha512sums="
+19a5a5704364712794b1cabbe507d3f00175f82825c4bee1e256f813aba0cd55d8a383a5f39935c9cd607ed1b3d0206c455b7ba3a67c3d380c9813bfeba7622b  70-s6sy761-power.rules
 d019b9d65fb2d90cde6b71d695a60401efb7080b56b9fb8142ba91836107fe47b0d8bec396ce8be4d70de82221cc50216c6feb2ab4782578468d12b035d7d26f  deviceinfo
 32b06fdea449d2ccf9922fbfb7f3c547e541143ec42a8518f2f46f032fa0ae69ef374b4f1eab2841d36bce76902c90e80e21fce7a36abeb0d0ae6e5ca4bbb632  jackpotlte-tune.sh
 4578e94cfc195f33821bf5a526a091deda14e50b463f7997aa8178c4dcd70b8526b0eb7b2dda9f261b29d3d0dba9b57756e88e85e88ae223e35ebf444bf531b0  jackpotlte-tune.service

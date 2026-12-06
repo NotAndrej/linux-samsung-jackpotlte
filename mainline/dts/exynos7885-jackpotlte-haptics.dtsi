@@ -26,7 +26,7 @@
 / {
 	sec_pwm: pwm@13970000 {
 		compatible = "samsung,s3c6400-pwm";
-		reg = <0x13970000 0x1000>;
+		reg = <0x0 0x13970000 0x1000>;
 		#pwm-cells = <3>;
 		clocks = <&cmu_peri CLK_GOUT_PWM_MOTOR_PCLK>;
 		clock-names = "timers";

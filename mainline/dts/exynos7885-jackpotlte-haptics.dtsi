@@ -8,7 +8,34 @@
  * (eur_open_05..07, "motor,motor_type = 1 = IFPMIC") use this; early revisions
  * (eur_open_03/04, type 2) put a ZH915 on i2c_6 @0x7f with a boost-enable on
  * gpf3-4 instead, for which mainline has no driver.
+ *
+ * Samsung drives the actuator from the external TOP PWM (~205 Hz, 50 %), not
+ * the chip's internal generator, so the PWM has to be wired here.
  */
+#include <dt-bindings/clock/exynos7885.h>
+
+/* gpg0-1 is the TOP timer's channel 0; S-Boot leaves it as a GPIO. */
+&pinctrl_top {
+	pwm0_out: pwm0-out-pins {
+		samsung,pins = "gpg0-1";
+		samsung,pin-function = <2>;	/* PWM */
+		samsung,pin-pud = <0>;
+	};
+};
+
+/ {
+	sec_pwm: pwm@13970000 {
+		compatible = "samsung,s3c6400-pwm";
+		reg = <0x13970000 0x1000>;
+		#pwm-cells = <3>;
+		clocks = <&cmu_peri CLK_GOUT_PWM_MOTOR_PCLK>;
+		clock-names = "timers";
+		samsung,pwm-outputs = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&pwm0_out>;
+		status = "okay";
+	};
+};
 
 &i2c_0 {
 	haptic@3a {
@@ -17,5 +44,6 @@
 		/* LRA: the vendor's ~205 Hz / 50 % drive */
 		samsung,period-ns = <4878048>;
 		samsung,duty-ns = <2439024>;
+		pwms = <&sec_pwm 0 4878048 0>;
 	};
 };

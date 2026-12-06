@@ -187,6 +187,14 @@ while :; do
 		state=off
 	fi
 
+	# s2idle blanks the PMIC LED and the daemon caches last_state, so the
+	# light would stay dark after resume. Re-apply when it went dark.
+	if [ -n "$last_state" ] && [ "$last_state" != off ] &&
+		[ "$(cat "$LED/trigger" 2>/dev/null)" = none ] &&
+		[ "$(cat "$LED/brightness" 2>/dev/null || echo 0)" = 0 ]; then
+		last_state=""
+	fi
+
 	if [ "$state" != "$last_state" ]; then
 		case "$state" in
 		call)     led_blink "$BLUE" 300 300 ;;

@@ -703,6 +703,8 @@ CONFIG_LEDS_S2MU004_RGB=y
 CONFIG_INPUT_S2MU004_HAPTIC=y
 CONFIG_INPUT_FF_MEMLESS=y
 CONFIG_PWM=y
+# TOP timer PWM drives the haptic LRA on gpg0-1
+CONFIG_PWM_SAMSUNG=y
 CONFIG_MFD_CORE=y
 # the notification daemon uses the kernel timer trigger for blinking
 CONFIG_LEDS_TRIGGERS=y

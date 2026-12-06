@@ -93,7 +93,11 @@ static int jackpotlte_back_end(struct device *dev, struct snd_soc_dai_link *link
 	link->codecs = codecs;
 	link->num_codecs = num_codecs;
 	link->no_pcm = 1;
-	link->ignore_suspend = 1;
+	/*
+	 * Do not ignore system suspend: the amp/codec have to power down with
+	 * the DSP.  With ignore_suspend the TFA stays enabled while the ABOX
+	 * stops its I2S clocks, and it buzzes on the next resume (s2idle).
+	 */
 	link->ignore_pmdown_time = 1;
 	link->dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_NB_NF |
 			SND_SOC_DAIFMT_CBC_CFC;

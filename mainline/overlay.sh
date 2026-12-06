@@ -42,7 +42,8 @@ config TYPEC_S2MU004\
 \n' "$KCONFIG"
 
 MAKEFILE="$K/drivers/usb/typec/Makefile"
-grep -q 'TYPEC_S2MU004' "$MAKEFILE" || sed -i '/TYPEC_S2MM005/a obj-$(CONFIG_TYPEC_S2MU004)\t+= s2mu004-typec.o' "$MAKEFILE"
+grep -q 'TYPEC_S2MU004' "$MAKEFILE" || printf '%s\n' \
+	'obj-$(CONFIG_TYPEC_S2MU004)	+= s2mu004-typec.o' >> "$MAKEFILE"
 
 INC='#include "exynos7885-jackpotlte-wifibt.dtsi"'
 grep -qF "$INC" "$DTS" || printf '\n%s\n' "$INC" >> "$DTS"
@@ -56,7 +57,7 @@ cp "$M/dts/exynos7885-jackpotlte-camera.dtsi" \
 	"$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte-camera.dtsi"
 
 CAMKCONFIG="$K/drivers/media/i2c/Kconfig"
-grep -q 'VIDEO_S5K2P6' "$CAMKCONFIG" || sed -i '/^config VIDEO_S5K5E9/i\
+grep -q 'VIDEO_S5K2P6' "$CAMKCONFIG" || sed -i '/^config VIDEO_S5K6A3/i\
 config VIDEO_S5K2P6\
 \ttristate "Samsung S5K2P6 sensor support"\
 \tselect V4L2_CCI_I2C\
@@ -65,7 +66,7 @@ config VIDEO_S5K2P6\
 \t  camera sensor, the rear camera of the Galaxy A8 (2018).\
 \n' "$CAMKCONFIG"
 
-grep -q 'VIDEO_S5K3P8SP' "$CAMKCONFIG" || sed -i '/^config VIDEO_S5K5E9/i\
+grep -q 'VIDEO_S5K3P8SP' "$CAMKCONFIG" || sed -i '/^config VIDEO_S5K6A3/i\
 config VIDEO_S5K3P8SP\
 \ttristate "Samsung S5K3P8SP sensor support"\
 \tselect V4L2_CCI_I2C\
@@ -75,8 +76,8 @@ config VIDEO_S5K3P8SP\
 \n' "$CAMKCONFIG"
 
 CAMMAKE="$K/drivers/media/i2c/Makefile"
-grep -q 'CONFIG_VIDEO_S5K2P6' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K5E9/a obj-$(CONFIG_VIDEO_S5K2P6)\t+= s5k2p6.o' "$CAMMAKE"
-grep -q 'CONFIG_VIDEO_S5K3P8SP' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K5E9/a obj-$(CONFIG_VIDEO_S5K3P8SP)\t+= s5k3p8sp.o' "$CAMMAKE"
+grep -q 'CONFIG_VIDEO_S5K2P6' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K6A3/a obj-$(CONFIG_VIDEO_S5K2P6)\t+= s5k2p6.o' "$CAMMAKE"
+grep -q 'CONFIG_VIDEO_S5K3P8SP' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K6A3/a obj-$(CONFIG_VIDEO_S5K3P8SP)\t+= s5k3p8sp.o' "$CAMMAKE"
 
 INC='#include "exynos7885-jackpotlte-camera.dtsi"'
 grep -qF "$INC" "$DTS" || printf '\n%s\n' "$INC" >> "$DTS"
@@ -225,7 +226,7 @@ cp "$M/src/sr846.c" "$K/drivers/media/i2c/sr846.c"
 cp "$M/dts/exynos7885-jackpotlte-sr846.dtsi" \
 	"$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte-sr846.dtsi"
 
-grep -q 'VIDEO_SR846' "$CAMKCONFIG" || sed -i '/^config VIDEO_S5K5E9/i\
+grep -q 'VIDEO_SR846' "$CAMKCONFIG" || sed -i '/^config VIDEO_S5K6A3/i\
 config VIDEO_SR846\
 \ttristate "SK Hynix SR846 sensor support"\
 \tselect V4L2_CCI_I2C\
@@ -234,7 +235,7 @@ config VIDEO_SR846\
 \t  camera sensor, the second front camera of the Galaxy A8 (2018).\
 \n' "$CAMKCONFIG"
 
-grep -q 'CONFIG_VIDEO_SR846' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K5E9/a obj-$(CONFIG_VIDEO_SR846)\t+= sr846.o' "$CAMMAKE"
+grep -q 'CONFIG_VIDEO_SR846' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K6A3/a obj-$(CONFIG_VIDEO_SR846)\t+= sr846.o' "$CAMMAKE"
 
 SR846INC='#include "exynos7885-jackpotlte-sr846.dtsi"'
 grep -qF "$SR846INC" "$DTS" || printf '\n%s\n' "$SR846INC" >> "$DTS"

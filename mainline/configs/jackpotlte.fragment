@@ -238,12 +238,9 @@ CONFIG_REGULATOR_FIXED_VOLTAGE=y
 CONFIG_INPUT_TOUCHSCREEN=y
 CONFIG_TOUCHSCREEN_S6SY761=y
 
-# Phase 2: battery fuel gauge (S2MU005 on i2c_0); its charger is
-# CONFIG_CHARGER_S2M below
+# Phase 2: battery fuel gauge (S2MU005 on i2c_0) and the S2MU004 charger
 CONFIG_POWER_SUPPLY=y
 CONFIG_BATTERY_S2MU005=y
-# A8: the fuel gauge is the S2MU004's, and its charger (VBUS + charge state)
-# is driven by our S2MU004 charger driver, not the S2M one
 CONFIG_CHARGER_S2MU004=y
 
 # Phase 3: SPEEDY bus (PMIC S2MPU08 and the codec behind it)
@@ -433,15 +430,12 @@ CONFIG_HIDRAW=y
 CONFIG_UHID=y
 CONFIG_BINFMT_MISC=y
 
-# S2MU005 charger: currents by the MUIC BC1.2 result (s2m-charger without MUIC node)
 CONFIG_EXTCON=y
-CONFIG_CHARGER_S2M=y
 
-# USB host/OTG: the S2MM005 CCIC switches dwc3 between device and host and
-# turns on the S2MU005 OTG boost; devices on the port: storage, keyboards and
-# mice, network adapters, sound cards, webcams, serial adapters, Bluetooth
+# USB host/OTG: the S2MU004 MUIC/CC block switches dwc3 between device and
+# host and turns on the OTG boost; the port takes storage, keyboards, network
+# adapters, sound cards, webcams and serial adapters.
 CONFIG_TYPEC=y
-CONFIG_TYPEC_S2MM005=y
 CONFIG_TYPEC_S2MU004=y
 CONFIG_USB_ROLE_SWITCH=y
 CONFIG_USB=y
@@ -492,12 +486,9 @@ CONFIG_MEDIA_USB_SUPPORT=y
 CONFIG_VIDEO_DEV=y
 CONFIG_USB_VIDEO_CLASS=y
 CONFIG_VIDEO_CAMERA_SENSOR=y
-CONFIG_VIDEO_S5K4HA=y
-CONFIG_VIDEO_S5K5E9=y
 CONFIG_VIDEO_S5K2P6=y
 CONFIG_VIDEO_S5K3P8SP=y
 CONFIG_VIDEO_CAMERA_LENS=y
-CONFIG_VIDEO_DW9807_VCM=y
 CONFIG_MEDIA_PLATFORM_DRIVERS=y
 CONFIG_V4L_PLATFORM_DRIVERS=y
 CONFIG_VIDEO_EXYNOS7885_CSIS=y

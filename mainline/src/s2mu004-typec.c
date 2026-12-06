@@ -342,6 +342,14 @@ static struct i2c_driver s2mu004_muic_driver = {
 #define S2MU004_CC_PR_MASK		GENMASK(3, 1)
 #define S2MU004_CC_PR_SINK		0x6	/* partner is a source: we are UFP */
 #define S2MU004_CC_PR_SOURCE		0xa	/* partner is a sink: we are DFP */
+/*
+ * Some board revisions report the DFP/source (host) state with bit 6 set
+ * instead of (or in addition to) the PR_SOURCE field.  The A8 (2018) reports
+ * an attached OTG device as 0x41 (bit 6, bit 0) while a charger/source
+ * reports 0x26 (PR_SINK); without this the role never becomes host and the
+ * OTG VBUS boost is never switched on.
+ */
+#define S2MU004_CC_PR_SOURCE_ALT	BIT(6)
 /* INT_STATUS4 bits we enable */
 #define S2MU004_CC_INT_PLUG		BIT(5)
 #define S2MU004_CC_INT_DETACH		BIT(4)
@@ -456,13 +464,20 @@ static void s2mu004_cc_update(struct s2mu004_cc *cc)
 		role = USB_ROLE_DEVICE;
 		break;
 	default:
-		role = USB_ROLE_NONE;
+		/*
+		 * A partner that is a sink makes us the host (source); this
+		 * revision reports that with the ALternate source bit.
+		 */
+		role = (mon2 & S2MU004_CC_PR_SOURCE_ALT) ?
+			USB_ROLE_HOST : USB_ROLE_NONE;
 		break;
 	}
 
 	if (mon2 != cc->last_mon2) {
-		dev_info(cc->dev, "PLUG_MON2 0x%02x: %s\n", mon2,
-			 usb_role_string(role));
+		dev_info(cc->dev,
+			 "PLUG_MON2 0x%02x: %s (int4 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x)\n",
+			 mon2, usb_role_string(role),
+			 status[0], status[1], status[2], status[3], status[4]);
 		cc->last_mon2 = mon2;
 	}
 

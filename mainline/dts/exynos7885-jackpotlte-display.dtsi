@@ -237,13 +237,16 @@
 	opp-1100000000 {
 		opp-hz = /bits/ 64 <1100000000>;
 	};
+	opp-1200000000 {
+		opp-hz = /bits/ 64 <1200000000>;
+	};
+	opp-1300000000 {
+		opp-hz = /bits/ 64 <1300000000>;
+	};
 };
 
-/* A73 (cpucl0): 2080 MHz max, 500 MHz floor for battery. */
+/* A73 (cpucl0): 2080 MHz max (stock); 936 MHz is the base table's floor. */
 &cpucl0_opp_table {
-	opp-500000000 {
-		opp-hz = /bits/ 64 <500000000>;
-	};
 	opp-1872000000 {
 		opp-hz = /bits/ 64 <1872000000>;
 	};
@@ -252,12 +255,5 @@
 	};
 	opp-2080000000 {
 		opp-hz = /bits/ 64 <2080000000>;
-	};
-};
-
-/* A53 (cpucl1): 200 MHz floor for battery. */
-&cpucl1_opp_table {
-	opp-200000000 {
-		opp-hz = /bits/ 64 <200000000>;
 	};
 };

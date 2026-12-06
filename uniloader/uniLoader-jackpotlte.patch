@@ -1,22 +1,49 @@
-diff --git a/include/lib/simplefb.h b/include/lib/simplefb.h
-index cc33688..0cf4122 100644
---- a/include/lib/simplefb.h
-+++ b/include/lib/simplefb.h
-@@ -43,6 +43,9 @@ extern void __simplefb_raw_print(const char *text, int text_x, int text_y,
+diff -ruN uni-a/board/Kconfig uni-b/board/Kconfig
+--- a/board/Kconfig	2026-12-04 13:34:41.000000000 +0100
++++ b/board/Kconfig	2026-12-06 09:29:13.598439403 +0100
+@@ -515,4 +515,7 @@
+ 		hex "Ramdisk Entry Address"
+ 		default 0x40000000 if NOTHING_TETRIS
+ 		default 0x48000000 if XIAOMI_BEGONIA
++
++	config RAMDISK_NO_COPY
++		bool "Do not copy the ramdisk (the bootloader loaded it)"
+ endmenu
+diff -ruN uni-a/configs/jackpotlte_defconfig uni-b/configs/jackpotlte_defconfig
+--- a/configs/jackpotlte_defconfig	2026-12-04 13:34:41.000000000 +0100
++++ b/configs/jackpotlte_defconfig	2026-12-06 09:29:13.598233582 +0100
+@@ -2,9 +2,10 @@
+ CONFIG_EXYNOS_7885=y
+ CONFIG_SAMSUNG_JACKPOTLTE=y
+ CONFIG_TEXT_BASE=0x87000000
+-CONFIG_PAYLOAD_ENTRY=0x90000000
++CONFIG_PAYLOAD_ENTRY=0xA0000000
+ CONFIG_RAMDISK_ENTRY=0x84000000
+ CONFIG_FRAMEBUFFER_BASE=0xec000000
+ CONFIG_FRAMEBUFFER_WIDTH=1080
+ CONFIG_FRAMEBUFFER_HEIGHT=2200
+ CONFIG_FRAMEBUFFER_STRIDE=4
++CONFIG_LOGLEVEL=3
+diff -ruN uni-a/include/lib/simplefb.h uni-b/include/lib/simplefb.h
+--- a/include/lib/simplefb.h	2026-12-04 13:34:41.000000000 +0100
++++ b/include/lib/simplefb.h	2026-12-06 09:29:13.597496798 +0100
+@@ -43,6 +43,12 @@
  
  int get_font_scale_factor(void);
  
 +/* Print the boot art at the largest integer scale that fits the panel width. */
 +void simplefb_banner(const char *art);
 +
++/* Print one line at the normal scale, below the banner. */
++void simplefb_line(const char *text);
++
  typedef struct _font_params {
  	int width;
  	int height;
-diff --git a/lib/simplefb/simplefb.c b/lib/simplefb/simplefb.c
-index 4195aba..ac3b821 100644
---- a/lib/simplefb/simplefb.c
-+++ b/lib/simplefb/simplefb.c
-@@ -172,6 +172,40 @@ void __simplefb_raw_print(const char *text, int text_x, int text_y,
+diff -ruN uni-a/lib/simplefb/simplefb.c uni-b/lib/simplefb/simplefb.c
+--- a/lib/simplefb/simplefb.c	2026-12-04 13:34:41.000000000 +0100
++++ b/lib/simplefb/simplefb.c	2026-12-06 09:29:13.597839391 +0100
+@@ -172,6 +172,48 @@
  	last_y = current_y;
  }
  
@@ -28,7 +55,6 @@ index 4195aba..ac3b821 100644
 +	if (!fb_info || !art)
 +		return;
 +
-+	/* longest line, in characters */
 +	for (const char *p = art; ; p++) {
 +		if (*p == '\n' || *p == '\0') {
 +			if (len > maxlen)
@@ -43,7 +69,6 @@ index 4195aba..ac3b821 100644
 +	if (!maxlen)
 +		return;
 +
-+	/* largest integer scale whose line still fits the panel width */
 +	s = fb_info->width / (FONTW * maxlen);
 +	if (s < 1)
 +		s = 1;
@@ -54,13 +79,22 @@ index 4195aba..ac3b821 100644
 +	fb_info->scale_f = saved;
 +}
 +
++void simplefb_line(const char *text)
++{
++	static const color c = { 255, 192, 0, 255 };
++
++	if (!fb_info || !text)
++		return;
++
++	__simplefb_raw_print(text, 0, FB_TEXT_TOP_PADDING, c);
++}
++
  static const color level_color[] = {
  	[KERN_EMERG]	= {255,   0,   0, 255},
  	[KERN_ALERT]	= {255, 165,   0, 255},
-diff --git a/main/main.c b/main/main.c
-index 579def3..a24b289 100644
---- a/main/main.c
-+++ b/main/main.c
+diff -ruN uni-a/main/main.c uni-b/main/main.c
+--- a/main/main.c	2026-12-04 13:34:41.000000000 +0100
++++ b/main/main.c	2026-12-06 09:29:13.598084851 +0100
 @@ -6,6 +6,7 @@
  #include <board.h>
  #include <drivers/framework.h>
@@ -69,7 +103,7 @@ index 579def3..a24b289 100644
  #include <main/boot.h>
  #include <main/main.h>
  #include <lib/debug.h>
-@@ -14,12 +15,12 @@ extern struct board_data board_ops;
+@@ -14,15 +15,14 @@
  
  static void print_splash(void)
  {
@@ -79,47 +113,25 @@ index 579def3..a24b289 100644
 -	printk(KERN_INFO, "|  |  /   |  \\  |    |__(  <_> ) __ \\_/ /_/ \\  ___/|  |\\/\n");
 -	printk(KERN_INFO, "|____/|___|  /__|_______ \\____(____  /\\____ |\\___  >__|\n");
 -	printk(KERN_INFO, "           \\/           \\/         \\/      \\/    \\/\n");
+ 
+-	printk(KERN_INFO, "passed board initialization\n");
+-	printk(KERN_INFO, "welcome to uniLoader %s on %s\n", VER_TAG, board_ops.name);
++
 +	simplefb_banner("             .__.____                     .___\n"
 +			" __ __  ____ |__|    |    _________     __| _/___________\n"
 +			"|  |  \\/    \\|  |    |   /  _ \\__  \\   / __ |/ __ \\_  __\\\n"
 +			"|  |  /   |  \\  |    |__(  <_> ) __ \\_/ /_/ \\  ___/|  |\\/\n"
 +			"|____/|___|  /__|_______ \\____(____  /\\____ |\\___  >__|\n"
 +			"           \\/           \\/         \\/      \\/    \\/\n");
+ }
  
- 	printk(KERN_INFO, "passed board initialization\n");
- 	printk(KERN_INFO, "welcome to uniLoader %s on %s\n", VER_TAG, board_ops.name);
---- a/main/main.c
-+++ b/main/main.c
-@@ -31,7 +31,5 @@
- 	driver_probe_all(board_ops.devices, board_ops.num_devices);
+ void main(void* dt, void* kernel, void* ramdisk)
+@@ -36,6 +36,8 @@
  
--	print_splash();
--
  	INITCALL(board_ops.ops.late_init);
  
- 	boot_kernel(dt, kernel, ramdisk);
---- a/configs/jackpotlte_defconfig
-+++ b/configs/jackpotlte_defconfig
-@@ -8,3 +8,4 @@
- CONFIG_FRAMEBUFFER_WIDTH=1080
- CONFIG_FRAMEBUFFER_HEIGHT=2200
- CONFIG_FRAMEBUFFER_STRIDE=4
-+CONFIG_LOGLEVEL=3
---- a/board/Kconfig
-+++ b/board/Kconfig
-@@ -514,5 +514,8 @@
- 	config RAMDISK_ENTRY
- 		hex "Ramdisk Entry Address"
- 		default 0x40000000 if NOTHING_TETRIS
- 		default 0x48000000 if XIAOMI_BEGONIA
++	simplefb_line("Loading Linux\n");
 +
-+	config RAMDISK_NO_COPY
-+		bool "Do not copy the ramdisk (the bootloader loaded it)"
- endmenu
---- a/configs/jackpotlte_defconfig
-+++ b/configs/jackpotlte_defconfig
-@@ -4,3 +4,3 @@
- CONFIG_TEXT_BASE=0x87000000
--CONFIG_PAYLOAD_ENTRY=0x90000000
-+CONFIG_PAYLOAD_ENTRY=0xA0000000
- CONFIG_RAMDISK_ENTRY=0x84000000
+ 	boot_kernel(dt, kernel, ramdisk);
+ 
+ 	// todo: reset the board?

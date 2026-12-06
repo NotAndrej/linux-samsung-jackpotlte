@@ -7,7 +7,7 @@
 #   low battery (<= 15 %, unplugged)   blinking red   (500 ms on / 5 s off)
 #   charging, below 100 %              solid red
 #   fully charged (100 % / Full)       solid green
-#   battery saver (unplugged, 16..30)  solid amber
+#   power-saver profile (unplugged)    solid amber
 #   new notification                   solid blue    (until closed / TTL)
 #   incoming call (ringing)            blinking blue (300 ms on / 300 ms off)
 #
@@ -33,7 +33,6 @@ fi
 BAT="${BAT:-/sys/class/power_supply/battery}"
 
 LOW_CAP=${LOW_CAP:-15}
-SAVER_CAP=${SAVER_CAP:-30}
 NOTIFY_TTL=${NOTIFY_TTL:-120}
 
 RED="255 0 0"
@@ -67,7 +66,15 @@ notify_monitor() {
 			sleep 5
 			continue
 		fi
-		dbus-monitor --address "unix:path=$bus" \
+		# this runs as root, the session bus belongs to the desktop user:
+		# drop privileges for dbus-monitor or the bus refuses the connection
+		uid=$(stat -c %u "$bus" 2>/dev/null)
+		user=$(getent passwd "$uid" 2>/dev/null | cut -d: -f1)
+		mon="dbus-monitor"
+		if [ -n "$user" ] && [ "$user" != root ] && command -v setpriv >/dev/null 2>&1; then
+			mon="setpriv --reuid=$uid --regid=$uid --init-groups dbus-monitor"
+		fi
+		$mon --address "unix:path=$bus" \
 			"type='signal',interface='org.freedesktop.Notifications',member='Notify'" \
 			"type='signal',interface='org.freedesktop.Notifications',member='NotificationClosed'" \
 		| while IFS= read -r line; do
@@ -97,6 +104,17 @@ call_ringing() {
 		[ "$st" = "2" ] && return 0
 	done
 	return 1
+}
+
+# --- power saver = the active UPower power profile, not the charge level ---
+profile_saver() {
+	[ -f "$RUN/saver" ] && return 0
+	p=$(busctl --system --no-pager get-property \
+		org.freedesktop.UPower.PowerProfiles \
+		/org/freedesktop/UPower/PowerProfiles \
+		org.freedesktop.UPower.PowerProfiles ActiveProfile 2>/dev/null |
+		sed -n 's/^s "\(.*\)"$/\1/p')
+	[ "$p" = power-saver ]
 }
 
 mkdir -p "$RUN"
@@ -149,10 +167,7 @@ while :; do
 	if call_ringing; then call=true; else call=false; fi
 
 	saver=false
-	if [ "$charging" = false ] && [ -f "$RUN/saver" ]; then
-		saver=true
-	elif [ "$charging" = false ] && [ -n "$cap" ] &&
-		[ "$cap" -gt "$LOW_CAP" ] && [ "$cap" -le "$SAVER_CAP" ]; then
+	if [ "$charging" = false ] && profile_saver; then
 		saver=true
 	fi
 

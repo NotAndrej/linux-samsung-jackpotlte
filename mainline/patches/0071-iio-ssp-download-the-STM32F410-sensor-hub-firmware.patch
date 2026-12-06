@@ -1,0 +1,604 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: NotAndrej <notandrej@users.noreply.github.com>
+Subject: [PATCH] iio: ssp: download the STM32F410 sensor hub firmware
+
+The mainline SSP core has no firmware downloader: ssp_probe() reads the
+hub revision and refuses to continue when it does not match
+sensorhub_info->fw_rev, so a blank or crashed STM32F410 hub (the Galaxy
+A8 (2018) sensor hub) leaves the accelerometer, gyroscope and everything
+else behind it unusable.
+
+Port the vendor download path from drivers/sensorhub/stm_v2/ssp_firmware.c:
+request the image, drive the STM32 system bootloader over SPI (BOOT0 plus
+reset), drop the readout/write protection, erase, write the image in
+256-byte blocks to 0x08000000, send GO, and reset the hub into the new
+application.  ssp_probe() downloads when ssp_check_fwbl() asks for it and
+re-reads the revision afterwards (that read is also the verification that
+the image runs), then initialises the MCU as before.
+
+Add a "samsung,sensorhub-jackpotlte" match carrying the A8 firmware name
+and revision, and parse the mcu-boot0 gpio.  The old hard failure is gone;
+patch 0055 already made an unexpected but valid revision non-fatal.
+
+Signed-off-by: NotAndrej <notandrej@users.noreply.github.com>
+---
+ drivers/iio/common/ssp_sensors/Makefile       |   2 +-
+ drivers/iio/common/ssp_sensors/ssp.h          |   8 +
+ drivers/iio/common/ssp_sensors/ssp_dev.c      |  47 +-
+ drivers/iio/common/ssp_sensors/ssp_firmware.c | 422 ++++++++++++++++++
+ 4 files changed, 470 insertions(+), 9 deletions(-)
+ create mode 100644 drivers/iio/common/ssp_sensors/ssp_firmware.c
+
+diff --git a/drivers/iio/common/ssp_sensors/Makefile b/drivers/iio/common/ssp_sensors/Makefile
+index ba83142..a3644ab 100644
+--- a/drivers/iio/common/ssp_sensors/Makefile
++++ b/drivers/iio/common/ssp_sensors/Makefile
+@@ -3,7 +3,7 @@
+ # Makefile for SSP sensor drivers and commons.
+ #
+ 
+-sensorhub-objs				:= ssp_dev.o ssp_spi.o
++sensorhub-objs				:= ssp_dev.o ssp_spi.o ssp_firmware.o
+ obj-$(CONFIG_IIO_SSP_SENSORHUB)		+= sensorhub.o
+ 
+ obj-$(CONFIG_IIO_SSP_SENSORS_COMMONS) 	+= ssp_iio.o
+diff --git a/drivers/iio/common/ssp_sensors/ssp.h b/drivers/iio/common/ssp_sensors/ssp.h
+index f649cde..eb24bb8 100644
+--- a/drivers/iio/common/ssp_sensors/ssp.h
++++ b/drivers/iio/common/ssp_sensors/ssp.h
+@@ -169,6 +169,7 @@ struct ssp_sensorhub_info {
+  * @comm_lock:		lock protecting the handshake
+  * @pending_lock:	lock protecting pending list and completion
+  * @mcu_reset_gpiod:	mcu reset line
++ * @boot0_gpiod:	mcu boot select line (holds the STM32 in its bootloader)
+  * @ap_mcu_gpiod:	ap to mcu gpio line
+  * @mcu_ap_gpiod:	mcu to ap gpio line
+  * @pending_list:	pending list for messages queued to be sent/read
+@@ -213,6 +214,7 @@ struct ssp_data {
+ 	struct mutex pending_lock;
+ 
+ 	struct gpio_desc *mcu_reset_gpiod;
++	struct gpio_desc *boot0_gpiod;
+ 	struct gpio_desc *ap_mcu_gpiod;
+ 	struct gpio_desc *mcu_ap_gpiod;
+ 
+@@ -226,6 +228,12 @@ struct ssp_data {
+ 
+ void ssp_clean_pending_list(struct ssp_data *data);
+ 
++void ssp_enable_mcu(struct ssp_data *data, bool enable);
++
++void ssp_toggle_mcu_reset_gpio(struct ssp_data *data);
++
++int ssp_download_firmware(struct ssp_data *data);
++
+ int ssp_command(struct ssp_data *data, char command, int arg);
+ 
+ int ssp_send_instruction(struct ssp_data *data, u8 inst, u8 sensor_type,
+diff --git a/drivers/iio/common/ssp_sensors/ssp_dev.c b/drivers/iio/common/ssp_sensors/ssp_dev.c
+index 690b87f..7288cd3 100644
+--- a/drivers/iio/common/ssp_sensors/ssp_dev.c
++++ b/drivers/iio/common/ssp_sensors/ssp_dev.c
+@@ -41,6 +41,20 @@ static const struct ssp_sensorhub_info ssp_rinato_info = {
+ 	.mag_length = ARRAY_SIZE(ssp_magnitude_table),
+ };
+ 
++/*
++ * STM32F410 hub of the Galaxy A8 (2018).  The bundled image answers with
++ * revision 18061200 (the value is the last little-endian word of the file);
++ * the _O and _P variants shipped for the Oreo/Pie hubs use 18120500 and
++ * 19010800 instead.
++ */
++static const struct ssp_sensorhub_info ssp_jackpotlte_info = {
++	.fw_name = "ssp_stmf410_a2018.fw",
++	.fw_crashed_name = "ssp_crashed.fw",
++	.fw_rev = 18061200,
++	.mag_table = ssp_magnitude_table,
++	.mag_length = ARRAY_SIZE(ssp_magnitude_table),
++};
++
+ static const struct ssp_sensorhub_info ssp_thermostat_info = {
+ 	.fw_name = "thermostat_B2.fw",
+ 	.fw_crashed_name = "ssp_crashed.fw",
+@@ -58,7 +72,7 @@ static const struct mfd_cell sensorhub_sensor_devs[] = {
+ 	},
+ };
+ 
+-static void ssp_toggle_mcu_reset_gpio(struct ssp_data *data)
++void ssp_toggle_mcu_reset_gpio(struct ssp_data *data)
+ {
+ 	gpiod_set_value(data->mcu_reset_gpiod, 0);
+ 	usleep_range(1000, 1200);
+@@ -88,7 +102,7 @@ static void ssp_sync_available_sensors(struct ssp_data *data)
+ 			"SSP_MSG2SSP_AP_MCU_SET_DUMPMODE failed\n");
+ }
+ 
+-static void ssp_enable_mcu(struct ssp_data *data, bool enable)
++void ssp_enable_mcu(struct ssp_data *data, bool enable)
+ {
+ 	dev_info(&data->spi->dev, "current shutdown = %d, old = %d\n", enable,
+ 		 data->shut_down);
+@@ -437,6 +451,9 @@ static const struct of_device_id ssp_of_match[] = {
+ 	{
+ 		.compatible	= "samsung,sensorhub-rinato",
+ 		.data		= &ssp_rinato_info,
++	}, {
++		.compatible	= "samsung,sensorhub-jackpotlte",
++		.data		= &ssp_jackpotlte_info,
+ 	}, {
+ 		.compatible	= "samsung,sensorhub-thermostat",
+ 		.data		= &ssp_thermostat_info,
+@@ -466,6 +483,11 @@ static struct ssp_data *ssp_parse_dt(struct device *dev)
+ 	if (IS_ERR(data->mcu_reset_gpiod))
+ 		return NULL;
+ 
++	data->boot0_gpiod = devm_gpiod_get_optional(dev, "mcu-boot0",
++						    GPIOD_OUT_LOW);
++	if (IS_ERR(data->boot0_gpiod))
++		return NULL;
++
+ 	data->sensorhub_info = device_get_match_data(dev);
+ 
+ 	dev_set_drvdata(dev, data);
+@@ -567,15 +589,24 @@ static int ssp_probe(struct spi_device *spi)
+ 	msleep(SSP_SW_RESET_TIME);
+ 
+ 	data->fw_dl_state = ssp_check_fwbl(data);
+-	if (data->fw_dl_state == SSP_FW_DL_STATE_NONE) {
+-		ret = ssp_initialize_mcu(data);
++	if (data->fw_dl_state != SSP_FW_DL_STATE_NONE) {
++		/*
++		 * The hub does not run (usable) firmware: switch it to its
++		 * bootloader and flash the image, then read the revision back
++		 * to verify the new application started.
++		 */
++		ret = ssp_download_firmware(data);
+ 		if (ret < 0) {
+-			dev_err(&spi->dev, "Initialize_mcu failed\n");
++			dev_err(&spi->dev, "Firmware download failed\n");
+ 			goto err_read_reg;
+ 		}
+-	} else {
+-		dev_err(&spi->dev, "Firmware version not supported\n");
+-		ret = -EPERM;
++
++		data->fw_dl_state = ssp_check_fwbl(data);
++	}
++
++	ret = ssp_initialize_mcu(data);
++	if (ret < 0) {
++		dev_err(&spi->dev, "Initialize_mcu failed\n");
+ 		goto err_read_reg;
+ 	}
+ 
+diff --git a/drivers/iio/common/ssp_sensors/ssp_firmware.c b/drivers/iio/common/ssp_sensors/ssp_firmware.c
+new file mode 100644
+index 0000000..c7ac15b
+--- /dev/null
++++ b/drivers/iio/common/ssp_sensors/ssp_firmware.c
+@@ -0,0 +1,422 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ *  Copyright (C) 2015, Samsung Electronics Co. Ltd. All Rights Reserved.
++ *
++ *  Downloader for the STM32F410 sensor hub firmware, ported from the
++ *  vendor drivers/sensorhub/stm_v2/ssp_firmware.c.  The hub speaks the
++ *  STM32 system bootloader protocol over SPI while its BOOT0 line is
++ *  asserted; this is a raw byte protocol, so it does not go through the
++ *  ssp_msg handshake of ssp_spi.c.
++ */
++
++#include <linux/delay.h>
++#include <linux/device.h>
++#include <linux/firmware.h>
++#include <linux/kernel.h>
++#include <linux/minmax.h>
++#include <linux/spi/spi.h>
++#include <linux/string.h>
++
++#include "ssp.h"
++
++/* The bootloader runs slower than the application. */
++#define SSP_STM_BOOT_SPI_HZ		4800000
++
++/* STM32 system bootloader (SPI) protocol */
++#define STM32_BL_SOF			0x5a
++#define STM32_BL_ACK			0x79
++#define STM32_BL_NACK			0x1f
++#define STM32_BL_DUMMY			0x00
++
++#define STM32_BL_WMEM			0x31
++#define STM32_BL_GO			0x21
++#define STM32_BL_EXT_ERASE		0x44
++#define STM32_BL_WR_UNPROTECT		0x73
++#define STM32_BL_RO_UNPROTECT		0x92
++
++#define STM32_BL_MAX_XFER_SIZE		256
++#define STM32_BL_APP_ADDR		0x08000000
++
++#define STM32_BL_ACKCMD_TIMEOUT		40
++#define STM32_BL_ACKROOF_TIMEOUT	40
++#define STM32_BL_ERASE_TIMEOUT		14000
++#define STM32_BL_ENTER_RETRIES		3
++#define STM32_BL_WRITE_RETRIES		3
++
++/*
++ * The bootloader answers a command with ACK or NACK, possibly after
++ * sending other command bytes; echo those back as the vendor driver
++ * does.  On ACK/NACK the host has to acknowledge the bootloader.
++ */
++static int ssp_stm32_bl_read_ack(struct spi_device *spi, int timeout)
++{
++	u8 tx = STM32_BL_DUMMY;
++	int i, ret;
++
++	for (i = 0; i < timeout; i++) {
++		u8 rx = 0;
++		struct spi_transfer t = {
++			.tx_buf = &tx,
++			.rx_buf = &rx,
++			.len = 1,
++			.bits_per_word = 8,
++		};
++
++		ret = spi_sync_transfer(spi, &t, 1);
++		if (ret < 0)
++			return ret;
++
++		if (rx == STM32_BL_ACK || rx == STM32_BL_NACK) {
++			u8 ack = STM32_BL_ACK;
++
++			ret = spi_write(spi, &ack, 1);
++			if (ret < 0)
++				return ret;
++
++			return rx;
++		}
++
++		tx = rx;
++		usleep_range(1000, 1100);
++	}
++
++	return -ETIMEDOUT;
++}
++
++static int ssp_stm32_bl_send_cmd(struct spi_device *spi, u8 cmd, int timeout)
++{
++	u8 buf[3] = { STM32_BL_SOF, cmd, (u8)~cmd };
++	int ret;
++
++	ret = spi_write(spi, buf, sizeof(buf));
++	if (ret < 0)
++		return ret;
++
++	return ssp_stm32_bl_read_ack(spi, timeout);
++}
++
++static int ssp_stm32_bl_send_addr(struct spi_device *spi, u32 addr)
++{
++	u8 buf[5];
++	int ret;
++
++	buf[0] = addr >> 24;
++	buf[1] = addr >> 16;
++	buf[2] = addr >> 8;
++	buf[3] = addr;
++	buf[4] = buf[0] ^ buf[1] ^ buf[2] ^ buf[3];
++
++	ret = spi_write(spi, buf, sizeof(buf));
++	if (ret < 0)
++		return ret;
++
++	return ssp_stm32_bl_read_ack(spi, STM32_BL_ACKCMD_TIMEOUT);
++}
++
++static int ssp_stm32_bl_write_mem(struct spi_device *spi, u32 addr,
++				  const u8 *data, size_t len)
++{
++	u8 buf[STM32_BL_MAX_XFER_SIZE + 2];
++	u8 xor;
++	size_t i;
++	int ret;
++
++	if (!len || len > STM32_BL_MAX_XFER_SIZE)
++		return -EINVAL;
++
++	ret = ssp_stm32_bl_send_cmd(spi, STM32_BL_WMEM,
++				    STM32_BL_ACKCMD_TIMEOUT);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	ret = ssp_stm32_bl_send_addr(spi, addr);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	buf[0] = len - 1;
++	memcpy(&buf[1], data, len);
++	xor = buf[0];
++	for (i = 0; i < len; i++)
++		xor ^= data[i];
++	buf[len + 1] = xor;
++
++	ret = spi_write(spi, buf, len + 2);
++	if (ret < 0)
++		return ret;
++
++	usleep_range(100, 150);
++
++	ret = ssp_stm32_bl_read_ack(spi, STM32_BL_ACKROOF_TIMEOUT);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	return 0;
++}
++
++static int ssp_stm32_bl_erase(struct spi_device *spi)
++{
++	static const u8 erase_all[3] = { 0xff, 0xff, 0x00 };
++	int ret;
++
++	ret = ssp_stm32_bl_send_cmd(spi, STM32_BL_EXT_ERASE,
++				    STM32_BL_ACKCMD_TIMEOUT);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	ret = spi_write(spi, erase_all, sizeof(erase_all));
++	if (ret < 0)
++		return ret;
++
++	ret = ssp_stm32_bl_read_ack(spi, STM32_BL_ERASE_TIMEOUT);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	return 0;
++}
++
++static int ssp_stm32_bl_unprotect(struct spi_device *spi, u8 cmd)
++{
++	int ret;
++
++	ret = ssp_stm32_bl_send_cmd(spi, cmd, STM32_BL_ACKCMD_TIMEOUT);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	ret = ssp_stm32_bl_read_ack(spi, STM32_BL_ERASE_TIMEOUT);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	return 0;
++}
++
++static int ssp_stm32_bl_go(struct spi_device *spi, u32 addr)
++{
++	int ret;
++
++	ret = ssp_stm32_bl_send_cmd(spi, STM32_BL_GO, STM32_BL_ACKCMD_TIMEOUT);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	ret = ssp_stm32_bl_send_addr(spi, addr);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	return 0;
++}
++
++static int ssp_stm32_bl_load(struct spi_device *spi, u32 addr,
++			     const u8 *data, size_t size)
++{
++	size_t pos = 0;
++
++	while (pos < size) {
++		size_t chunk = min_t(size_t, STM32_BL_MAX_XFER_SIZE,
++				     size - pos);
++		int retry = STM32_BL_WRITE_RETRIES;
++		int ret;
++
++		do {
++			ret = ssp_stm32_bl_write_mem(spi, addr + pos,
++						     data + pos, chunk);
++		} while (ret < 0 && --retry > 0);
++
++		if (ret < 0)
++			return ret;
++
++		pos += chunk;
++	}
++
++	return 0;
++}
++
++/* Reset the hub with BOOT0 asserted so it runs its system bootloader. */
++static int ssp_stm32_bl_enter(struct ssp_data *data)
++{
++	struct spi_device *spi = data->spi;
++	int i, ret;
++
++	gpiod_set_value_cansleep(data->boot0_gpiod, 1);
++	usleep_range(100, 150);
++	gpiod_set_value_cansleep(data->mcu_reset_gpiod, 0);
++	usleep_range(1000, 1500);
++	gpiod_set_value_cansleep(data->mcu_reset_gpiod, 1);
++	usleep_range(1000, 1500);
++	gpiod_set_value_cansleep(data->boot0_gpiod, 0);
++
++	spi->mode = SPI_MODE_0;
++	ret = spi_setup(spi);
++	if (ret < 0)
++		return ret;
++
++	usleep_range(2000, 2500);
++	msleep(30);
++
++	/* the bootloader only accepts commands after a sync byte */
++	for (i = 0; i < 6; i++) {
++		u8 sync = STM32_BL_SOF;
++
++		ret = spi_write(spi, &sync, 1);
++		if (ret < 0)
++			return ret;
++
++		ret = ssp_stm32_bl_read_ack(spi, 5);
++		if (ret == STM32_BL_ACK)
++			break;
++	}
++
++	return ret;
++}
++
++static int ssp_stm32_flash(struct ssp_data *data, const struct firmware *fw)
++{
++	struct spi_device *spi = data->spi;
++	int ret, retry;
++
++	retry = STM32_BL_ENTER_RETRIES;
++	do {
++		ret = ssp_stm32_bl_enter(data);
++	} while (retry-- > 0 && ret != STM32_BL_ACK);
++
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EIO;
++
++	/*
++	 * Forcing the readout protection off mass-erases the flash, so the
++	 * bootloader has to be re-entered afterwards.  Failures are not fatal,
++	 * the hub may already be unlocked (as in the vendor driver).
++	 */
++	ret = ssp_stm32_bl_unprotect(spi, STM32_BL_RO_UNPROTECT);
++	if (ret == 0) {
++		usleep_range(10000, 11000);
++		ret = ssp_stm32_bl_enter(data);
++		if (ret != STM32_BL_ACK)
++			return ret < 0 ? ret : -EIO;
++	} else {
++		dev_warn(&spi->dev, "readout unprotect failed: %d\n", ret);
++	}
++
++	ret = ssp_stm32_bl_unprotect(spi, STM32_BL_WR_UNPROTECT);
++	if (ret == 0) {
++		usleep_range(500000, 510000);
++		ret = ssp_stm32_bl_enter(data);
++		if (ret != STM32_BL_ACK)
++			return ret < 0 ? ret : -EIO;
++	} else {
++		dev_warn(&spi->dev, "write unprotect failed: %d\n", ret);
++	}
++
++	ret = ssp_stm32_bl_erase(spi);
++	if (ret < 0)
++		return ret;
++
++	ret = ssp_stm32_bl_load(spi, STM32_BL_APP_ADDR, fw->data, fw->size);
++	if (ret < 0)
++		return ret;
++
++	return ssp_stm32_bl_go(spi, STM32_BL_APP_ADDR);
++}
++
++/*
++ * The firmware package ships the same image built against several hub
++ * revisions: ssp_stmf410_a2018.fw (the default), _O.fw and _P.fw.  Try
++ * the default name first, then the two variants, mirroring the vendor's
++ * per-Android-version file names.
++ */
++static int ssp_request_firmware(struct ssp_data *data,
++				const struct firmware **fw)
++{
++	static const char * const variants[] = { "", "_O", "_P" };
++	static const char suffix[] = ".fw";
++	const char *base = data->sensorhub_info->fw_name;
++	struct device *dev = &data->spi->dev;
++	size_t stem, len = strlen(base);
++	char name[128];
++	int i, ret;
++
++	if (len < sizeof(suffix) - 1)
++		return request_firmware(fw, base, dev);
++
++	stem = len - (sizeof(suffix) - 1);
++	if (strcmp(base + stem, suffix))
++		return request_firmware(fw, base, dev);
++
++	for (i = 0; i < ARRAY_SIZE(variants); i++) {
++		snprintf(name, sizeof(name), "%.*s%s%s", (int)stem, base,
++			 variants[i], suffix);
++
++		ret = request_firmware(fw, name, dev);
++		if (!ret)
++			return 0;
++	}
++
++	return ret;
++}
++
++int ssp_download_firmware(struct ssp_data *data)
++{
++	struct spi_device *spi = data->spi;
++	const struct firmware *fw;
++	unsigned int saved_speed;
++	int ret, retry;
++
++	dev_info(&spi->dev, "downloading sensorhub firmware\n");
++
++	ret = ssp_request_firmware(data, &fw);
++	if (ret < 0) {
++		dev_err(&spi->dev, "cannot get sensorhub firmware: %d\n", ret);
++		return ret;
++	}
++
++	if (!data->boot0_gpiod) {
++		dev_err(&spi->dev, "no boot0 gpio, cannot download firmware\n");
++		ret = -ENODEV;
++		goto out_release;
++	}
++
++	ssp_enable_mcu(data, false);
++	data->fw_dl_state = SSP_FW_DL_STATE_DOWNLOADING;
++
++	saved_speed = spi->max_speed_hz;
++	spi->max_speed_hz = SSP_STM_BOOT_SPI_HZ;
++	ret = spi_setup(spi);
++	if (ret < 0) {
++		dev_err(&spi->dev, "cannot switch to the boot spi clock: %d\n",
++			ret);
++		spi->max_speed_hz = saved_speed;
++		spi_setup(spi);
++		goto out_enable;
++	}
++
++	retry = STM32_BL_ENTER_RETRIES;
++	do {
++		ret = ssp_stm32_flash(data, fw);
++		if (ret < 0)
++			dev_warn(&spi->dev, "firmware download failed: %d\n",
++				 ret);
++	} while (retry-- > 0 && ret < 0);
++
++	/* back to the application SPI mode and clock */
++	spi->mode = SPI_MODE_1;
++	spi->max_speed_hz = saved_speed;
++	if (spi_setup(spi))
++		dev_err(&spi->dev, "cannot restore the spi settings\n");
++
++	/*
++	 * GO should have started the new application already; the reset makes
++	 * sure it runs even if GO was not reached (BOOT0 is low again).
++	 */
++	ssp_toggle_mcu_reset_gpio(data);
++	msleep(SSP_SW_RESET_TIME);
++
++	if (ret < 0)
++		data->fw_dl_state = SSP_FW_DL_STATE_FAIL;
++	else
++		data->fw_dl_state = SSP_FW_DL_STATE_DONE;
++
++out_enable:
++	ssp_enable_mcu(data, true);
++out_release:
++	release_firmware(fw);
++
++	return ret;
++}
+-- 
+2.56.1
+

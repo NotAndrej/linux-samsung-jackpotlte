@@ -9,9 +9,11 @@
  * (STM32F@0, "ssp,STM32F"). The hub multiplexes them; the AP only talks the
  * SSP protocol to the hub.
  *
- * Mainline has that protocol: the "samsung,sensorhub-rinato" driver in
+ * Mainline has that protocol: the ssp_sensors driver in
  * drivers/iio/common/ssp_sensors/ (plus the ssp-accelerometer / ssp-gyroscope
- * IIO consumers). The node below is the A8's wiring of it.
+ * IIO consumers). The node below is the A8's wiring of it; patch 0071 adds the
+ * "samsung,sensorhub-jackpotlte" match, which also knows how to flash the
+ * STM32F410 through its bootloader when the hub does not run.
  *
  * The one hall/cover switch is a plain GPIO (gpa0-3) and is exposed through
  * gpio-keys as an input switch, which mainline supports directly.
@@ -125,7 +127,7 @@
 		num-cs = <1>;
 
 		sensorhub@0 {
-			compatible = "samsung,sensorhub-rinato";
+			compatible = "samsung,sensorhub-jackpotlte";
 			reg = <0>;
 			spi-max-frequency = <8000000>;
 
@@ -135,6 +137,7 @@
 			ap-mcu-gpios = <&gpg1 6 GPIO_ACTIVE_HIGH>;
 			mcu-ap-gpios = <&gpa1 3 GPIO_ACTIVE_HIGH>;
 			mcu-reset-gpios = <&gpg3 5 GPIO_ACTIVE_HIGH>;
+			mcu-boot0-gpios = <&gpg1 3 GPIO_ACTIVE_HIGH>;
 
 			pinctrl-names = "default";
 			pinctrl-0 = <&ssp_int &ssp_mcu_ap &ssp_ap_mcu

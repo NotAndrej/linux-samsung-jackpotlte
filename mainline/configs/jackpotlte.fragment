@@ -715,3 +715,8 @@ CONFIG_INPUT_A96T3X6=y
 # Second front camera (8 MP SK Hynix SR846 on HSI2C3/CSIS2)
 CONFIG_VIDEO_SR846=y
 CONFIG_NVMEM_SYSFS=y
+
+# A WLBT firmware panic otherwise wedges Wi-Fi/BT until a reboot; let the
+# SCSC core recover the combo instead.
+CONFIG_CMDLINE="scsc_mx.disable_recovery_handling=0"
+CONFIG_CMDLINE_EXTEND=y

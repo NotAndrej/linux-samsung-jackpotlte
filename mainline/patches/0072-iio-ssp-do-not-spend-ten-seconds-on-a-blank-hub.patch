@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OpenCode <opencode@localhost>
+Subject: [PATCH] iio: ssp: do not spend ten seconds on a blank hub
+
+ssp_check_fwbl() retries the firmware revision five times with
+ssp_check_lines() timing out each time (~2 s each) before it decides the
+hub needs a firmware download.  On the Galaxy A8 the hub is blank until
+the first download, so every first boot paid ~10 s before the download
+even started.  Two attempts are enough to tell a blank hub from a slow
+one.
+---
+--- a/drivers/iio/common/ssp_sensors/ssp_dev.c
++++ b/drivers/iio/common/ssp_sensors/ssp_dev.c
+@@ -116,7 +116,7 @@ static int ssp_check_fwbl(struct ssp_data *data)
+ {
+ 	int retries = 0;
+ 
+-	while (retries++ < 5) {
++	while (retries++ < 2) {
+ 		data->cur_firm_rev = ssp_get_firmware_rev(data);
+ 		if (data->cur_firm_rev == SSP_INVALID_REVISION ||
+ 		    data->cur_firm_rev == SSP_INVALID_REVISION2) {

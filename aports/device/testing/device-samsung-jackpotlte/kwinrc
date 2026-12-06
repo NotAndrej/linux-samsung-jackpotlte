@@ -1,0 +1,9 @@
+[Compositing]
+Enabled=true
+Backend=OpenGL
+LatencyPolicy=Low
+[Plugins]
+blurEnabled=false
+contrastEnabled=false
+slideEnabled=false
+dimInactiveEnabled=false

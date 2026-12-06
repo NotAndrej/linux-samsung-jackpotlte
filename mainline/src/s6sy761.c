@@ -488,6 +488,13 @@ static int s6sy761_probe(struct i2c_client *client)
 		return err;
 
 	pm_runtime_enable(&client->dev);
+	/*
+	 * In application sleep the controller stops asserting its IRQ, so
+	 * nothing can wake it and the panel goes dead until a power cycle.
+	 * Keep it active; system suspend still powers it down in
+	 * s6sy761_suspend() and back up in s6sy761_resume().
+	 */
+	pm_runtime_forbid(&client->dev);
 
 	return 0;
 }

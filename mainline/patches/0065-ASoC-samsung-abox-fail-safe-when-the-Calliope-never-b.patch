@@ -1,0 +1,147 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OpenCode <opencode@localhost>
+Subject: [PATCH] ASoC: samsung: abox: fail safe when the Calliope never boots
+
+The runtime resume releases the DSP and returns at once; a Calliope that
+never posts ABOX_BOOT_DONE left the driver in CALLIOPE_ENABLING with the
+DSP retrying a SysMMU fault in a tight loop, which starves the CPU until
+the softlockup detector panics. Hold the DSP in reset from the fault IRQ
+(a direct PMU write; the regmap cannot be used there), stop it from the
+work, wake the waiter, and bound the boot wait so a DSP failure only
+fails the resume. Rate-limit the SysMMU fault message as well.
+---
+--- a/sound/soc/samsung/abox/abox.c
++++ b/sound/soc/samsung/abox/abox.c
+@@ -112,10 +112,46 @@
+ }
+ 
+ static int abox_cpu_enable(bool enable);
++static void abox_cpu_power(bool on);
++
++/*
++ * The fault handler runs in a hard IRQ, under the SysMMU spinlock, so it
++ * cannot touch the PMU regmap (regmap_update_bits() takes a mutex). Hold the
++ * DSP in reset with a direct PMU write: otherwise the DSP retries the faulting
++ * access forever and the interrupt storm starves the CPU until it softlocks.
++ */
++static void __iomem *abox_pmu_alive;
++
++static void abox_cpu_enable_atomic(bool enable)
++{
++	u32 val;
++
++	if (!abox_pmu_alive)
++		return;
++
++	val = readl(abox_pmu_alive + ABOX_CA7_OPTION);
++	if (enable)
++		val |= ABOX_CA7_OPTION_ENABLE_CPU_MASK;
++	else
++		val &= ~ABOX_CA7_OPTION_ENABLE_CPU_MASK;
++	writel(val, abox_pmu_alive + ABOX_CA7_OPTION);
++}
+ 
+ static void abox_fault_stop(struct work_struct *work)
+ {
++	struct abox_data *data = p_abox_data;
++
++	if (!data)
++		return;
++
++	dev_err(&data->pdev->dev, "SysMMU fault: holding Calliope in reset\n");
+ 	abox_cpu_enable(false);
++	abox_cpu_power(false);
++	data->calliope_state = CALLIOPE_DISABLED;
++	data->enabled = false;
++	if (data->pdev_gic)
++		abox_gic_disable_irq(&data->pdev_gic->dev);
++	wake_up(&data->ipc_wait_queue);
+ }
+ static DECLARE_WORK(abox_fault_stop_work, abox_fault_stop);
+ 
+@@ -127,13 +163,14 @@
+ 
+ 	/*
+ 	 * Returning 0 lets the DSP retry the access forever (an interrupt
+-	 * storm); stop its CPU on the first fault instead. The GPR dump of the
+-	 * downstream handler hangs the bus while the CA7 is stuck, so skip it.
++	 * storm that starves the CPU); hold the CPU in reset right here and let
++	 * the work finish the job. The GPR dump of the downstream handler hangs
++	 * the bus while the CA7 is stuck, so skip it.
+ 	 */
+ 	/* no iommu_iova_to_phys() here: it takes the page table lock */
+ 	dev_err_ratelimited(dev, "SysMMU fault at %#lx (flags %#x); stopping the DSP\n",
+ 			    fault_addr, fault_flags);
+-	/* hard IRQ under the SysMMU lock: the PMU regmap is used from a work */
++	abox_cpu_enable_atomic(false);
+ 	schedule_work(&abox_fault_stop_work);
+ 	return 0;
+ }
+@@ -4582,8 +4619,9 @@
+ 	dev_info(dev, "Calliope is ready to sing (version:%c%c%c%c)\n",
+ 			ver_char[3], ver_char[2], ver_char[1], ver_char[0]);
+ 
+-	schedule_work(&data->boot_done_work);
+ 	data->calliope_state = CALLIOPE_ENABLED;
++	schedule_work(&data->boot_done_work);
++	wake_up(&data->ipc_wait_queue);
+ }
+ 
+ static irqreturn_t abox_dma_irq_handler(int irq, struct abox_data *data)
+@@ -5499,6 +5537,30 @@
+ 	data->enabled = true;
+ 	if (!readl(data->sfr_base + ABOX_TIMER0_CTRL1)) {
+ 		wake_lock_timeout(&data->wake_lock, BOOT_DONE_TIMEOUT_MS);
++
++		/*
++		 * Wait, bounded, for the DSP to post ABOX_BOOT_DONE. Without
++		 * this the runtime resume returned while the Calliope was still
++		 * starting, and a DSP that never boots (for example one that
++		 * faults on its SysMMU) left the driver in CALLIOPE_ENABLING
++		 * and kept the CPU busy retrying the fault. The fault work
++		 * wakes the queue once it has marked the Calliope disabled.
++		 */
++		wait_event_timeout(data->ipc_wait_queue,
++				data->calliope_state != CALLIOPE_ENABLING,
++				msecs_to_jiffies(BOOT_DONE_TIMEOUT_MS));
++		if (data->calliope_state != CALLIOPE_ENABLED) {
++			dev_err(dev, "Calliope did not boot in %d ms, leaving ABOX off\n",
++					BOOT_DONE_TIMEOUT_MS);
++			abox_cpu_enable(false);
++			abox_cpu_power(false);
++			data->calliope_state = CALLIOPE_DISABLED;
++			data->enabled = false;
++			if (data->pdev_gic)
++				abox_gic_disable_irq(&data->pdev_gic->dev);
++			result = -ETIME;
++			goto error;
++		}
+ 	} else {
+ 		abox_cpu_pm_ipc(dev, true);
+ 		abox_restore_data(dev);
+@@ -6042,6 +6104,14 @@
+ #ifdef EMULATOR
+ 	pmu_alive = ioremap(0x11C80000, 0x10000);
+ #endif
++	/*
++	 * Direct PMU mapping for the SysMMU fault handler, which runs in a hard
++	 * IRQ and cannot use the regmap (it takes a mutex).
++	 */
++	abox_pmu_alive = devm_ioremap(dev, 0x11C80000, 0x10000);
++	if (!abox_pmu_alive)
++		return -ENOMEM;
++
+ 	abox_cpu_enable(false);
+ 	abox_cpu_power(false);
+ 
+--- a/drivers/iommu/exynos-iommu.c
++++ b/drivers/iommu/exynos-iommu.c
+@@ -581,7 +581,7 @@
+ {
+ 	sysmmu_pte_t *ent;
+ 
+-	dev_err(data->sysmmu, "%s: [%s] %s FAULT occurred at %#x\n",
++	dev_err_ratelimited(data->sysmmu, "%s: [%s] %s FAULT occurred at %#x\n",
+ 		dev_name(data->master),
+ 		fault->type == IOMMU_FAULT_READ ? "READ" : "WRITE",
+ 		fault->name, fault->addr);

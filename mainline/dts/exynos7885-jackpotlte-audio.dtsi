@@ -18,13 +18,17 @@
 		clocks = <&cmu_dispaud CLK_GOUT_SMMU_ABOX_CLK>;
 		clock-names = "sysmmu";
 		#iommu-cells = <0>;
+		/* v7.2 reports a VM control register but walks the non-VM
+		 * PT_BASE; the DSP reads through the second table (0x1020). */
+		samsung,sysmmu-no-vm;
+		samsung,sysmmu-pt-id1;
 	};
 
 	abox_gic: abox-gic@14af0000 {
 		compatible = "samsung,abox_gic";
-		/* Calliope DSP bring-up is incomplete: probing it faults on the
-		 * SysMMU (DSP fetches at 0x0) and soft-locks the CPU on the IPC,
-		 * which panics. Keep the subsystem off until it is fixed. */
+		/* ABOX stays off until a DSP boot is verified on hardware. The
+		 * 0x0 fetch was the SysMMU layout (see sysmmu_abox); a DSP that
+		 * fails now leaves ABOX off instead of soft-locking. */
 		status = "disabled";
 		reg = <0x0 0x14af1000 0x1000>, <0x0 0x14af2000 0x1004>;
 		reg-names = "gicd", "gicc";

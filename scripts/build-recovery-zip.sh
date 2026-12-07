@@ -78,6 +78,7 @@ run config jobs "$(nproc)"
 rm -f "$WORK"/cache_distfiles/linux-samsung-jackpotlte-main.tar.gz
 
 run checksum linux-samsung-jackpotlte
+run checksum device-samsung-jackpotlte
 run checksum firmware-samsung-jackpotlte
 run build --force linux-samsung-jackpotlte
 run build --force device-samsung-jackpotlte

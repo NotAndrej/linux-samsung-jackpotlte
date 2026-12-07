@@ -130,6 +130,10 @@
 			compatible = "samsung,sensorhub-jackpotlte";
 			reg = <0>;
 			spi-max-frequency = <8000000>;
+			/* the hub runs the SSP protocol in SPI mode 3
+			 * (CPOL=1, CPHA=1), as in the vendor DT */
+			spi-cpol;
+			spi-cpha;
 
 			interrupt-parent = <&gpa1>;
 			interrupts = <2 IRQ_TYPE_EDGE_FALLING>;

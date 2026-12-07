@@ -89,6 +89,8 @@
 	 */
 	clocks = <&acpm_ipc 0>;
 	clock-names = "mif";
+	/* pin the memory bus high for this build */
+	samsung,mif-freq = <1794000000>;
 	status = "okay";
 };
 

@@ -36,10 +36,14 @@
 			function = LED_FUNCTION_FLASH;
 			color = <LED_COLOR_ID_WHITE>;
 			label = "white:flash";
-			/* the chip's current is set by the external Rset */
+			/* the chip's current is set by the external Rset; the
+			 * movie cap holds max_brightness at 10, the highest
+			 * torch level the KTD2692 sustains here - above it the
+			 * chip's protection cuts the LED out after a few
+			 * seconds */
 			flash-max-microamp = <300000>;
 			flash-max-timeout-us = <250000>;
-			led-max-microamp = <100000>;
+			led-max-microamp = <70000>;
 		};
 	};
 };

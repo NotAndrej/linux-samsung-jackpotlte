@@ -1,0 +1,235 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OpenCode <opencode@localhost>
+Subject: [PATCH] clk: samsung: exynos7885: model CMU_MFCMSCL
+
+The MFC and MSCL block has its own CMU at 0x12cb0000, fed from CMU_TOP
+and gated per consumer. Model the two user muxes, the APB divider and the
+MFC and SysMMU gates, and the CMU_TOP mux/divider/gate chain that feeds
+them (offsets from the downstream SFR table).
+
+---
+--- a/drivers/clk/samsung/clk-exynos7885.c
++++ b/drivers/clk/samsung/clk-exynos7885.c
+@@ -16,11 +16,12 @@
+ #include "clk-exynos-arm64.h"
+ 
+ /* NOTE: Must be equal to the last clock ID increased by one */
+-#define CLKS_NR_TOP			(CLK_DOUT_CIS_CLK2 + 1)
++#define CLKS_NR_TOP			(CLK_DOUT_TOP_MFCMSCL_MSCL + 1)
+ #define CLKS_NR_CORE			(CLK_GOUT_WRAP_ADC_PCLK + 1)
+ #define CLKS_NR_PERI			(CLK_GOUT_WDT1_PCLK + 1)
+ #define CLKS_NR_FSYS			(CLK_FSYS_USB30DRD_REF_CLK + 1)
+ #define CLKS_NR_DISPAUD			(CLK_GOUT_PPMU_ABOX_PCLK + 1)
++#define CLKS_NR_MFCMSCL			(CLK_GOUT_MFCMSCL_SMMU + 1)
+ 
+ /* ---- CMU_TOP ------------------------------------------------------------- */
+ 
+@@ -99,6 +100,12 @@
+ #define CLK_CON_GAT_GATE_CLKCMU_PERI_USI0	0x2090
+ #define CLK_CON_GAT_GATE_CLKCMU_PERI_USI1	0x2094
+ #define CLK_CON_GAT_GATE_CLKCMU_PERI_USI2	0x2098
++#define CLK_CON_MUX_MUX_CLKCMU_MFCMSCL_MFC	0x1048
++#define CLK_CON_MUX_MUX_CLKCMU_MFCMSCL_MSCL	0x104c
++#define CLK_CON_DIV_CLKCMU_MFCMSCL_MFC		0x1868
++#define CLK_CON_DIV_CLKCMU_MFCMSCL_MSCL		0x186c
++#define CLK_CON_GAT_GATE_CLKCMU_MFCMSCL_MFC	0x2068
++#define CLK_CON_GAT_GATE_CLKCMU_MFCMSCL_MSCL	0x206c
+ 
+ static const unsigned long top_clk_regs[] __initconst = {
+ 	PLL_LOCKTIME_PLL_SHARED0,
+@@ -175,6 +182,12 @@
+ 	CLK_CON_GAT_GATE_CLKCMU_PERI_USI0,
+ 	CLK_CON_GAT_GATE_CLKCMU_PERI_USI1,
+ 	CLK_CON_GAT_GATE_CLKCMU_PERI_USI2,
++	CLK_CON_MUX_MUX_CLKCMU_MFCMSCL_MFC,
++	CLK_CON_MUX_MUX_CLKCMU_MFCMSCL_MSCL,
++	CLK_CON_DIV_CLKCMU_MFCMSCL_MFC,
++	CLK_CON_DIV_CLKCMU_MFCMSCL_MSCL,
++	CLK_CON_GAT_GATE_CLKCMU_MFCMSCL_MFC,
++	CLK_CON_GAT_GATE_CLKCMU_MFCMSCL_MSCL,
+ };
+ 
+ static const struct samsung_pll_clock top_pll_clks[] __initconst = {
+@@ -221,6 +234,10 @@
+ 				    "dout_shared0_div4", "dout_shared0_div5" };
+ PNAME(mout_cis_clk_p)		= { "oscclk", "dout_shared0_div4" };
+ 
++/* List of parent clocks for Muxes in CMU_TOP: for CMU_MFCMSCL */
++PNAME(mout_top_mfcmscl_mfc_p)	= { "dout_shared0_div3", "dout_shared1_div4" };
++PNAME(mout_top_mfcmscl_mscl_p)	= { "dout_shared0_div3", "dout_shared1_div4" };
++
+ static const struct samsung_mux_clock top_mux_clks[] __initconst = {
+ 	/* TOP */
+ 	MUX(CLK_MOUT_SHARED0_PLL, "mout_shared0_pll", mout_shared0_pll_p,
+@@ -277,6 +294,12 @@
+ 	    CLK_CON_MUX_MUX_CLKCMU_CIS_CLK1, 0, 1),
+ 	MUX(CLK_MOUT_CIS_CLK2, "mout_cis_clk2", mout_cis_clk_p,
+ 	    CLK_CON_MUX_MUX_CLKCMU_CIS_CLK2, 0, 1),
++
++	/* MFCMSCL */
++	MUX(CLK_MOUT_TOP_MFCMSCL_MFC, "mout_top_mfcmscl_mfc",
++	    mout_top_mfcmscl_mfc_p, CLK_CON_MUX_MUX_CLKCMU_MFCMSCL_MFC, 0, 1),
++	MUX(CLK_MOUT_TOP_MFCMSCL_MSCL, "mout_top_mfcmscl_mscl",
++	    mout_top_mfcmscl_mscl_p, CLK_CON_MUX_MUX_CLKCMU_MFCMSCL_MSCL, 0, 1),
+ };
+ 
+ static const struct samsung_div_clock top_div_clks[] __initconst = {
+@@ -345,6 +368,12 @@
+ 	    CLK_CON_DIV_CLKCMU_FSYS_MMC_SDIO, 0, 9),
+ 	DIV(CLK_DOUT_FSYS_USB30DRD, "dout_fsys_usb30drd", "gout_fsys_usb30drd",
+ 	    CLK_CON_DIV_CLKCMU_FSYS_USB30DRD, 0, 4),
++
++	/* MFCMSCL */
++	DIV(CLK_DOUT_TOP_MFCMSCL_MFC, "dout_top_mfcmscl_mfc",
++	    "gout_top_mfcmscl_mfc", CLK_CON_DIV_CLKCMU_MFCMSCL_MFC, 0, 3),
++	DIV(CLK_DOUT_TOP_MFCMSCL_MSCL, "dout_top_mfcmscl_mscl",
++	    "gout_top_mfcmscl_mscl", CLK_CON_DIV_CLKCMU_MFCMSCL_MSCL, 0, 3),
+ };
+ 
+ static const struct samsung_gate_clock top_gate_clks[] __initconst = {
+@@ -397,6 +426,12 @@
+ 	     CLK_CON_GAT_GATE_CLKCMU_CIS_CLK1, 21, 0, 0),
+ 	GATE(CLK_GOUT_CIS_CLK2, "gout_cis_clk2", "mout_cis_clk2",
+ 	     CLK_CON_GAT_GATE_CLKCMU_CIS_CLK2, 21, 0, 0),
++
++	/* MFCMSCL */
++	GATE(CLK_GOUT_TOP_MFCMSCL_MFC, "gout_top_mfcmscl_mfc",
++	     "mout_top_mfcmscl_mfc", CLK_CON_GAT_GATE_CLKCMU_MFCMSCL_MFC, 21, 0, 0),
++	GATE(CLK_GOUT_TOP_MFCMSCL_MSCL, "gout_top_mfcmscl_mscl",
++	     "mout_top_mfcmscl_mscl", CLK_CON_GAT_GATE_CLKCMU_MFCMSCL_MSCL, 21, 0, 0),
+ };
+ 
+ static const struct samsung_cmu_info top_cmu_info __initconst = {
+@@ -1023,6 +1058,58 @@
+ 	.nr_clk_ids		= CLKS_NR_DISPAUD,
+ };
+ 
++/* ---- CMU_MFCMSCL --------------------------------------------------------- */
++
++/* Register Offset definitions for CMU_MFCMSCL (0x12cb0000) */
++#define PLL_CON0_MUX_CLKCMU_MFCMSCL_MFC_USER	0x0100
++#define PLL_CON0_MUX_CLKCMU_MFCMSCL_MSCL_USER	0x0120
++#define CLK_CON_DIV_DIV_CLK_MFCMSCL_APB		0x1800
++#define CLK_CON_GAT_GOUT_MFCMSCL_MFC_CLK	0x2058
++#define CLK_CON_GAT_GOUT_MFCMSCL_SMMU_CLK	0x2074
++
++static const unsigned long mfcmscl_clk_regs[] __initconst = {
++	PLL_CON0_MUX_CLKCMU_MFCMSCL_MFC_USER,
++	PLL_CON0_MUX_CLKCMU_MFCMSCL_MSCL_USER,
++	CLK_CON_DIV_DIV_CLK_MFCMSCL_APB,
++	CLK_CON_GAT_GOUT_MFCMSCL_MFC_CLK,
++	CLK_CON_GAT_GOUT_MFCMSCL_SMMU_CLK,
++};
++
++/* "dout_top_mfcmscl_*" come from CMU_TOP */
++PNAME(mout_mfcmscl_mfc_user_p)	= { "oscclk", "dout_top_mfcmscl_mfc" };
++PNAME(mout_mfcmscl_mscl_user_p)	= { "oscclk", "dout_top_mfcmscl_mscl" };
++
++static const struct samsung_mux_clock mfcmscl_mux_clks[] __initconst = {
++	MUX(CLK_MOUT_MFCMSCL_MFC_USER, "mout_mfcmscl_mfc_user",
++	    mout_mfcmscl_mfc_user_p, PLL_CON0_MUX_CLKCMU_MFCMSCL_MFC_USER, 4, 1),
++	MUX(CLK_MOUT_MFCMSCL_MSCL_USER, "mout_mfcmscl_mscl_user",
++	    mout_mfcmscl_mscl_user_p, PLL_CON0_MUX_CLKCMU_MFCMSCL_MSCL_USER, 4, 1),
++};
++
++static const struct samsung_div_clock mfcmscl_div_clks[] __initconst = {
++	DIV(CLK_DOUT_MFCMSCL_APB, "dout_mfcmscl_apb",
++	    "mout_mfcmscl_mscl_user", CLK_CON_DIV_DIV_CLK_MFCMSCL_APB, 0, 2),
++};
++
++static const struct samsung_gate_clock mfcmscl_gate_clks[] __initconst = {
++	GATE(CLK_GOUT_MFCMSCL_MFC, "gout_mfcmscl_mfc", "mout_mfcmscl_mfc_user",
++	     CLK_CON_GAT_GOUT_MFCMSCL_MFC_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFCMSCL_SMMU, "gout_mfcmscl_smmu", "mout_mfcmscl_mscl_user",
++	     CLK_CON_GAT_GOUT_MFCMSCL_SMMU_CLK, 21, 0, 0),
++};
++
++static const struct samsung_cmu_info mfcmscl_cmu_info __initconst = {
++	.mux_clks		= mfcmscl_mux_clks,
++	.nr_mux_clks		= ARRAY_SIZE(mfcmscl_mux_clks),
++	.div_clks		= mfcmscl_div_clks,
++	.nr_div_clks		= ARRAY_SIZE(mfcmscl_div_clks),
++	.gate_clks		= mfcmscl_gate_clks,
++	.nr_gate_clks		= ARRAY_SIZE(mfcmscl_gate_clks),
++	.clk_regs		= mfcmscl_clk_regs,
++	.nr_clk_regs		= ARRAY_SIZE(mfcmscl_clk_regs),
++	.nr_clk_ids		= CLKS_NR_MFCMSCL,
++};
++
+ /* ---- platform_driver ----------------------------------------------------- */
+ 
+ static int __init exynos7885_cmu_probe(struct platform_device *pdev)
+@@ -1047,6 +1134,9 @@
+ 		.compatible = "samsung,exynos7885-cmu-dispaud",
+ 		.data = &dispaud_cmu_info,
+ 	}, {
++		.compatible = "samsung,exynos7885-cmu-mfcmscl",
++		.data = &mfcmscl_cmu_info,
++	}, {
+ 	},
+ };
+ 
+--- a/include/dt-bindings/clock/exynos7885.h
++++ b/include/dt-bindings/clock/exynos7885.h
+@@ -83,6 +83,12 @@
+ #define CLK_DOUT_CIS_CLK0		72
+ #define CLK_DOUT_CIS_CLK1		73
+ #define CLK_DOUT_CIS_CLK2		74
++#define CLK_MOUT_TOP_MFCMSCL_MFC	75
++#define CLK_GOUT_TOP_MFCMSCL_MFC	76
++#define CLK_DOUT_TOP_MFCMSCL_MFC	77
++#define CLK_MOUT_TOP_MFCMSCL_MSCL	78
++#define CLK_GOUT_TOP_MFCMSCL_MSCL	79
++#define CLK_DOUT_TOP_MFCMSCL_MSCL	80
+ 
+ /* CMU_CORE */
+ #define CLK_MOUT_CORE_BUS_USER			1
+@@ -204,4 +210,11 @@
+ #define CLK_GOUT_PPMU_ABOX_ACLK			34
+ #define CLK_GOUT_PPMU_ABOX_PCLK			35
+ 
++/* CMU_MFCMSCL */
++#define CLK_MOUT_MFCMSCL_MFC_USER		1
++#define CLK_MOUT_MFCMSCL_MSCL_USER		2
++#define CLK_DOUT_MFCMSCL_APB			3
++#define CLK_GOUT_MFCMSCL_MFC			4
++#define CLK_GOUT_MFCMSCL_SMMU			5
++
+ #endif /* _DT_BINDINGS_CLOCK_EXYNOS_7885_H */
+--- a/Documentation/devicetree/bindings/clock/samsung,exynos7885-clock.yaml
++++ b/Documentation/devicetree/bindings/clock/samsung,exynos7885-clock.yaml
+@@ -35,6 +35,7 @@
+       - samsung,exynos7885-cmu-core
+       - samsung,exynos7885-cmu-fsys
+       - samsung,exynos7885-cmu-peri
++      - samsung,exynos7885-cmu-mfcmscl
+ 
+   clocks:
+     minItems: 1
+@@ -149,6 +150,26 @@
+             - const: dout_peri_usi1
+             - const: dout_peri_usi2
+ 
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: samsung,exynos7885-cmu-mfcmscl
++
++    then:
++      properties:
++        clocks:
++          items:
++            - description: External reference clock (26 MHz)
++            - description: MFC clock (from CMU_TOP)
++            - description: MSCL clock (from CMU_TOP)
++
++        clock-names:
++          items:
++            - const: oscclk
++            - const: dout_top_mfcmscl_mfc
++            - const: dout_top_mfcmscl_mscl
++
+ required:
+   - compatible
+   - "#clock-cells"

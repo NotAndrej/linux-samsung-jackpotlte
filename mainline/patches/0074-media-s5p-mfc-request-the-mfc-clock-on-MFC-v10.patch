@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OpenCode <opencode@localhost>
+Subject: [PATCH] media: s5p-mfc: request the mfc clock on MFC v10
+
+The v10 variant is used by Exynos7880/7885, whose MFC functional clock is
+an explicit gate that must be enabled. Request it as "mfc".
+
+---
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -1678,6 +1678,8 @@
+ 	.port_num       = MFC_NUM_PORTS_V10,
+ 	.buf_size       = &buf_size_v10,
+ 	.fw_name[0]     = "s5p-mfc-v10.fw",
++	.clk_names	= {"mfc"},
++	.num_clocks	= 1,
+ };
+ 
+ static struct s5p_mfc_buf_size_v6 mfc_buf_size_v12 = {
+--- a/Documentation/devicetree/bindings/media/samsung,s5p-mfc.yaml
++++ b/Documentation/devicetree/bindings/media/samsung,s5p-mfc.yaml
+@@ -164,6 +164,23 @@
+         compatible:
+           contains:
+             enum:
++              - samsung,mfc-v10
++    then:
++      properties:
++        clocks:
++          maxItems: 1
++        clock-names:
++          items:
++            - const: mfc
++        iommus:
++          maxItems: 1
++        iommu-names: false
++
++  - if:
++      properties:
++        compatible:
++          contains:
++            enum:
+               - tesla,fsd-mfc
+     then:
+       properties:

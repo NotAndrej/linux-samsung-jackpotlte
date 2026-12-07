@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OpenCode <opencode@localhost>
+Subject: [PATCH] arm64: dts: exynos7885: add the MFC, its SysMMU and power domain
+
+The video codec block is MFC v10 at 0x12c30000 (SPI 197) behind the
+mfcmscl SysMMU (SPI 198), both in the MFCMSL power domain at PMU+0x4040.
+The downstream power-on sequence writes 0xf to PMU+0x4040 and waits for
+0xf at PMU+0x4044, so the domain is exynos5433-pd. Wire them to the new
+CMU_MFCMSCL clocks.
+
+---
+--- a/arch/arm64/boot/dts/exynos/exynos7885.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos7885.dtsi
+@@ -557,6 +557,19 @@
+ 				      "dout_core_g3d";
+ 		};
+ 
++		cmu_mfcmscl: clock-controller@12cb0000 {
++			compatible = "samsung,exynos7885-cmu-mfcmscl";
++			reg = <0x12cb0000 0x8000>;
++			#clock-cells = <1>;
++
++			clocks = <&oscclk>,
++				 <&cmu_top CLK_DOUT_TOP_MFCMSCL_MFC>,
++				 <&cmu_top CLK_DOUT_TOP_MFCMSCL_MSCL>;
++			clock-names = "oscclk",
++				      "dout_top_mfcmscl_mfc",
++				      "dout_top_mfcmscl_mscl";
++		};
++
+ 		/*
+ 		 * ADC: 12-bit, 12 channels, V3 register layout (result at 0x08).
+ 		 * Used by the AP and Wi-Fi thermistors; the functional clock is
+@@ -665,6 +678,18 @@
+ 			reg = <0x11c80000 0x10000>;
+ 		};
+ 
++		/*
++		 * MFC/MSCL local power domain (downstream pd_mfcmscl). The
++		 * downstream power-on writes 0xf to PMU+0x4040 and waits for
++		 * 0xf at PMU+0x4044, matching exynos5433-pd (not 4210's 0x7).
++		 */
++		pd_mfcmscl: power-domain@11c84040 {
++			compatible = "samsung,exynos5433-pd";
++			reg = <0x11c84040 0x20>;
++			#power-domain-cells = <0>;
++			label = "MFCMSL";
++		};
++
+ 		mmc_0: mmc@13500000 {
+ 			compatible = "samsung,exynos7885-dw-mshc-smu",
+ 				     "samsung,exynos7-dw-mshc-smu";
+@@ -1027,6 +1052,36 @@
+ 			#cooling-cells = <2>;
+ 			status = "disabled";
+ 		};
++
++		/*
++		 * MFC v10 and its SysMMU, both in the MFCMSL power domain.
++		 * The functional clock is the CMU_MFCMSCL MFC gate; the
++		 * SysMMU uses the MSCL gate. Both stay off until the codec
++		 * is opened (runtime PM).
++		 */
++		mfc: codec@12c30000 {
++			compatible = "samsung,mfc-v10";
++			reg = <0x12c30000 0x10000>;
++			interrupts = <GIC_SPI 197 IRQ_TYPE_LEVEL_HIGH>;
++
++			clocks = <&cmu_mfcmscl CLK_GOUT_MFCMSCL_MFC>;
++			clock-names = "mfc";
++
++			iommus = <&sysmmu_mfcmscl>;
++			power-domains = <&pd_mfcmscl>;
++		};
++
++		sysmmu_mfcmscl: iommu@12c50000 {
++			compatible = "samsung,exynos-sysmmu";
++			reg = <0x12c50000 0x1000>;
++			interrupts = <GIC_SPI 198 IRQ_TYPE_LEVEL_HIGH>;
++			#iommu-cells = <0>;
++
++			clocks = <&cmu_mfcmscl CLK_GOUT_MFCMSCL_SMMU>;
++			clock-names = "sysmmu";
++
++			power-domains = <&pd_mfcmscl>;
++		};
+ 	};
+ };
+ 

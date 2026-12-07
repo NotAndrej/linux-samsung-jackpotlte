@@ -486,6 +486,10 @@ CONFIG_VIDEO_CAMERA_LENS=y
 CONFIG_MEDIA_PLATFORM_DRIVERS=y
 CONFIG_V4L_PLATFORM_DRIVERS=y
 CONFIG_VIDEO_EXYNOS7885_CSIS=y
+# Hardware video codec: MFC v10 (H.264/HEVC decode and encode) over the
+# mfcmscl power domain and its SysMMU; the firmware is /lib/firmware/s5p-mfc-v10.fw
+CONFIG_V4L_MEM2MEM_DRIVERS=y
+CONFIG_VIDEO_SAMSUNG_S5P_MFC=y
 # buffers for the libcamera software ISP
 CONFIG_DMABUF_HEAPS=y
 CONFIG_DMABUF_HEAPS_SYSTEM=y

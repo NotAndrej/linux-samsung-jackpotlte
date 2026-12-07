@@ -1,20 +1,7 @@
-diff --git a/arch/aarch64/start.S b/arch/aarch64/start.S
-index cc990c8..6ed5909 100644
---- a/arch/aarch64/start.S
-+++ b/arch/aarch64/start.S
-@@ -49,6 +49,7 @@ ENTRY(_start)
- 	isb
- 
- 	/* Fall through */
-+	mov     x3, x0              /* S-Boot's own DTB: its cmdline holds the boot mode */
- 	adrp    x0, dtb             /* Load page of dtb */
- 	add     x0, x0, #:lo12:dtb  /* Add offset within the page */
- 	adrp    x1, kernel          /* Load page of kernel */
-diff --git a/board/Kconfig b/board/Kconfig
-index 2a79b10..409a7ea 100644
---- a/board/Kconfig
-+++ b/board/Kconfig
-@@ -515,4 +515,7 @@ menu "Device Specific Addresses"
+diff -ruN uni-a/board/Kconfig uni-b/board/Kconfig
+--- a/board/Kconfig	2026-12-04 13:34:41.000000000 +0100
++++ b/board/Kconfig	2026-12-06 09:29:13.598439403 +0100
+@@ -515,4 +515,7 @@
  		hex "Ramdisk Entry Address"
  		default 0x40000000 if NOTHING_TETRIS
  		default 0x48000000 if XIAOMI_BEGONIA
@@ -22,304 +9,10 @@ index 2a79b10..409a7ea 100644
 +	config RAMDISK_NO_COPY
 +		bool "Do not copy the ramdisk (the bootloader loaded it)"
  endmenu
-diff --git a/board/samsung/board-jackpotlte.c b/board/samsung/board-jackpotlte.c
-index aef5f6c..0ef172d 100644
---- a/board/samsung/board-jackpotlte.c
-+++ b/board/samsung/board-jackpotlte.c
-@@ -8,18 +8,276 @@
- #include <util.h>
- #include <drivers/framework.h>
- #include <lib/simplefb.h>
-+#include <lib/debug.h>
- 
- #define DECON_F_BASE		0x14860000
- #define HW_SW_TRIG_CONTROL	0x70
- 
-+/* PMU INFORM2: S-Boot reads it after a reset; SEC_POWER_RESET means a reboot,
-+ * so a reboot with a charger in starts the system, not the charging screen. */
-+#define PMU_INFORM2		0x11c80808
-+#define SEC_POWER_RESET		0x12345678
-+
-+/* S3C2410-style I2C0 (i2c_0): the S2MU004 fuel gauge sits on it at 0x3b. */
-+#define I2C0_BASE		0x13830000
-+#define IICCON			0x00
-+#define IICSTAT			0x04
-+#define IICDS			0x0c
-+
-+#define IICCON_ACKEN		(1 << 7)
-+#define IICCON_TXDIV512		(1 << 6)
-+#define IICCON_IRQPEND		(1 << 4)
-+
-+#define IICSTAT_MASTER_RX	(2 << 6)
-+#define IICSTAT_MASTER_TX	(3 << 6)
-+#define IICSTAT_START		(1 << 5)
-+#define IICSTAT_TXRXEN		(1 << 4)
-+#define IICSTAT_LASTBIT		(1 << 0)
-+
-+#define GAUGE_ADDR		0x3b
-+#define GAUGE_REG_RSOC		0x08
-+
-+/* I2C0 PCLK gate in CMU_PERI and the I2C0 pins in the TOP pin controller. */
-+#define CMU_PERI_I2C0_GATE	0x10012038
-+#define GPP1_CON		0x139b0040
-+#define GPP1_PUD		0x139b0048
-+
-+/* Power key: gpa1 data, active low (as in S-Boot's own check). */
-+#define GPA1_DAT		0x11cb0064
-+#define POWER_KEY		(1 << 7)
-+
-+#define R32(a)		(*(volatile unsigned int *)(a))
-+#define W32(a, v)	(*(volatile unsigned int *)(a) = (v))
-+#define R8(a)		(*(volatile unsigned char *)(a))
-+#define W8(a, v)	(*(volatile unsigned char *)(a) = (v))
-+
- // Early initialization
- int jackpotlte_init(void)
- {
- 	/* Allow framebuffer to be written to */
- 	*(int*) (DECON_F_BASE + HW_SW_TRIG_CONTROL) = 0x1281;
-+
-+	*(int*) PMU_INFORM2 = SEC_POWER_RESET;
- 	return 0;
- }
- 
-+static unsigned long long cntpct(void)
-+{
-+	unsigned long long v;
-+
-+	__asm__ volatile("mrs %0, cntpct_el0" : "=r"(v));
-+	return v;
-+}
-+
-+static void delay_ms(unsigned int ms)
-+{
-+	unsigned long long f, t;
-+
-+	__asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
-+	if (!f) {
-+		/* no arch timer: a rough busy loop is better than not waiting */
-+		for (volatile unsigned int i = 0; i < ms * 200000; i++)
-+			;
-+		return;
-+	}
-+	t = cntpct() + f / 1000 * ms;
-+	while (cntpct() < t)
-+		;
-+}
-+
-+static void i2c_clear_pend(void)
-+{
-+	unsigned int con = R32(I2C0_BASE + IICCON) & ~IICCON_IRQPEND;
-+
-+	W32(I2C0_BASE + IICCON, con);
-+}
-+
-+/* wait until (reg & mask) == set, or ms milliseconds pass */
-+static int wait_mask(unsigned int reg, unsigned int mask, int set,
-+		     unsigned int ms)
-+{
-+	unsigned long long f, t;
-+
-+	__asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
-+	if (!f)
-+		f = 26000000;
-+	t = cntpct() + f / 1000 * ms;
-+
-+	for (;;) {
-+		unsigned int v = R32(reg);
-+
-+		if (!!(v & mask) == set)
-+			return 0;
-+		if (cntpct() >= t)
-+			return -1;
-+	}
-+}
-+
-+static int i2c_wait_pend(void)
-+{
-+	return wait_mask(I2C0_BASE + IICCON, IICCON_IRQPEND, 1, 20);
-+}
-+
-+static void i2c_start(unsigned char addr, int read)
-+{
-+	unsigned int stat = IICSTAT_TXRXEN |
-+			    (read ? IICSTAT_MASTER_RX : IICSTAT_MASTER_TX);
-+
-+	/* keep the prescaler S-Boot/the kernel left, only make sure ACK is on */
-+	W32(I2C0_BASE + IICSTAT, stat);
-+	W8(I2C0_BASE + IICDS, (addr << 1) | (read ? 1 : 0));
-+	W32(I2C0_BASE + IICCON, R32(I2C0_BASE + IICCON) | IICCON_ACKEN);
-+	W32(I2C0_BASE + IICSTAT, stat | IICSTAT_START);
-+}
-+
-+/* write one register address, repeated start, read n bytes (SMBus-style) */
-+static int i2c_read(unsigned char addr, unsigned char reg, unsigned char *buf,
-+		    int n)
-+{
-+	int i, ret = -1;
-+
-+	wait_mask(I2C0_BASE + IICSTAT, IICSTAT_START, 0, 50);
-+
-+	i2c_clear_pend();
-+	i2c_start(addr, 0);
-+	if (i2c_wait_pend())
-+		goto stop;
-+	if (R32(I2C0_BASE + IICSTAT) & IICSTAT_LASTBIT)
-+		goto stop;
-+
-+	W8(I2C0_BASE + IICDS, reg);
-+	i2c_clear_pend();
-+	if (i2c_wait_pend())
-+		goto stop;
-+	if (R32(I2C0_BASE + IICSTAT) & IICSTAT_LASTBIT)
-+		goto stop;
-+
-+	/* repeated start, then the read address */
-+	i2c_start(addr, 1);
-+	i2c_clear_pend();
-+	if (i2c_wait_pend())
-+		goto stop;
-+	if (R32(I2C0_BASE + IICSTAT) & IICSTAT_LASTBIT)
-+		goto stop;
-+
-+	if (n == 1)
-+		W32(I2C0_BASE + IICCON, R32(I2C0_BASE + IICCON) & ~IICCON_ACKEN);
-+	i2c_clear_pend();
-+
-+	for (i = 0; i < n; i++) {
-+		if (i2c_wait_pend())
-+			goto stop;
-+		buf[i] = R8(I2C0_BASE + IICDS);
-+		if (i == n - 1)
-+			break;
-+		if (i == n - 2)		/* NAK the last byte */
-+			W32(I2C0_BASE + IICCON,
-+			    R32(I2C0_BASE + IICCON) & ~IICCON_ACKEN);
-+		i2c_clear_pend();
-+	}
-+	ret = 0;
-+
-+stop:
-+	W32(I2C0_BASE + IICSTAT,
-+	    R32(I2C0_BASE + IICSTAT) & ~(IICSTAT_START | IICSTAT_TXRXEN));
-+	i2c_clear_pend();
-+	wait_mask(I2C0_BASE + IICSTAT, IICSTAT_START, 0, 50);
-+
-+	return ret;
-+}
-+
-+static void i2c0_init(void)
-+{
-+	unsigned int v, con;
-+
-+	/* the I2C0 bus clock and its two pins (S-Boot may have left both set
-+	 * up when it read the gauge for its own battery icon) */
-+	W32(CMU_PERI_I2C0_GATE, R32(CMU_PERI_I2C0_GATE) | (1u << 21));
-+	v = R32(GPP1_CON);
-+	W32(GPP1_CON, (v & ~0xffu) | 0x22);	/* gpp1-0/1: function 2 */
-+	v = R32(GPP1_PUD);
-+	W32(GPP1_PUD, (v & ~0xffu) | 0x33);	/* pull-up */
-+
-+	/* keep S-Boot's bus clock (it read the gauge for its battery icon);
-+	 * if it was never set up, fall back to a safe PCLK / (512 * 16) */
-+	con = R32(I2C0_BASE + IICCON);
-+	if (!(con & 0xf) && !(con & IICCON_TXDIV512))
-+		con |= IICCON_TXDIV512 | 0xf;
-+	con |= IICCON_ACKEN;
-+	con &= ~((1 << 5) | IICCON_IRQPEND);
-+	W32(I2C0_BASE + IICCON, con);
-+}
-+
-+/* battery charge in per cent, -1 if the gauge does not answer */
-+static int gauge_capacity(void)
-+{
-+	unsigned char b[2];
-+	unsigned int v;
-+
-+	if (i2c_read(GAUGE_ADDR, GAUGE_REG_RSOC, b, 2))
-+		return -1;
-+
-+	v = b[0] | (b[1] << 8);
-+	/* the driver's (val * 100) >> 14 */
-+	return (int)((v * 100) >> 14);
-+}
-+
-+static void percent_str(int pct, char *s)
-+{
-+	if (pct < 0) {
-+		s[0] = '-'; s[1] = '-'; s[2] = '%'; s[3] = 0;
-+	} else if (pct >= 100) {
-+		s[0] = '1'; s[1] = '0'; s[2] = '0'; s[3] = '%'; s[4] = 0;
-+	} else if (pct >= 10) {
-+		s[0] = '0' + pct / 10; s[1] = '0' + pct % 10; s[2] = '%'; s[3] = 0;
-+	} else {
-+		s[0] = '0' + pct; s[1] = '%'; s[2] = 0;
-+	}
-+}
-+
-+static void draw_charge(int pct)
-+{
-+	char s[5];
-+
-+	percent_str(pct, s);
-+	simplefb_clear();
-+	simplefb_center(s, 24);
-+}
-+
-+/*
-+ * S-Boot's charging mode: show the charge and stay here. Returns when the
-+ * power key is held, so the caller boots the system.
-+ */
-+void jackpotlte_charger(void)
-+{
-+	int pct, held = 0, wait = 0;
-+
-+	i2c0_init();
-+	pct = gauge_capacity();
-+	draw_charge(pct);
-+
-+	for (;;) {
-+		delay_ms(20);
-+
-+		if (!(R8(GPA1_DAT) & POWER_KEY)) {
-+			if (++held >= 75)	/* ~1.5 s */
-+				return;
-+		} else {
-+			held = 0;
-+		}
-+
-+		if (++wait >= 250) {		/* re-read every ~5 s */
-+			int next = gauge_capacity();
-+
-+			wait = 0;
-+			if (next != pct) {
-+				pct = next;
-+				draw_charge(pct);
-+			}
-+		}
-+	}
-+}
-+
- static struct video_info jackpotlte_fb = {
- 	.format = FB_FORMAT_ARGB8888,
- 	.width = 1080,
-@@ -36,8 +294,9 @@ struct board_data board_ops = {
- 	.name = "samsung-jackpotlte",
- 	.ops = {
- 		.early_init = jackpotlte_init,
-+		.charger = jackpotlte_charger,
- 	},
- 	.devices = jackpotlte_devices,
- 	.num_devices = ARRAY_SIZE(jackpotlte_devices),
- 	.quirks = 0
--};
-+};
-\ No newline at end of file
-diff --git a/configs/jackpotlte_defconfig b/configs/jackpotlte_defconfig
-index 261b5d2..b166951 100644
---- a/configs/jackpotlte_defconfig
-+++ b/configs/jackpotlte_defconfig
-@@ -2,9 +2,10 @@ CONFIG_POSITION_INDEPENDENT=y
+diff -ruN uni-a/configs/jackpotlte_defconfig uni-b/configs/jackpotlte_defconfig
+--- a/configs/jackpotlte_defconfig	2026-12-04 13:34:41.000000000 +0100
++++ b/configs/jackpotlte_defconfig	2026-12-06 09:29:13.598233582 +0100
+@@ -2,9 +2,10 @@
  CONFIG_EXYNOS_7885=y
  CONFIG_SAMSUNG_JACKPOTLTE=y
  CONFIG_TEXT_BASE=0x87000000
@@ -331,24 +24,10 @@ index 261b5d2..b166951 100644
  CONFIG_FRAMEBUFFER_HEIGHT=2200
  CONFIG_FRAMEBUFFER_STRIDE=4
 +CONFIG_LOGLEVEL=3
-diff --git a/include/board.h b/include/board.h
-index 95ac0c5..88c677b 100644
---- a/include/board.h
-+++ b/include/board.h
-@@ -12,6 +12,8 @@
- struct board_ops {
- 	int (*early_init)(void);
- 	int (*late_init)(void);
-+	/* S-Boot's charging mode: show the battery, return to boot the system */
-+	void (*charger)(void);
- };
- 
- struct board_data {
-diff --git a/include/lib/simplefb.h b/include/lib/simplefb.h
-index cc33688..9858774 100644
---- a/include/lib/simplefb.h
-+++ b/include/lib/simplefb.h
-@@ -43,6 +43,18 @@ extern void __simplefb_raw_print(const char *text, int text_x, int text_y,
+diff -ruN uni-a/include/lib/simplefb.h uni-b/include/lib/simplefb.h
+--- a/include/lib/simplefb.h	2026-12-04 13:34:41.000000000 +0100
++++ b/include/lib/simplefb.h	2026-12-06 09:29:13.597496798 +0100
+@@ -43,6 +43,12 @@
  
  int get_font_scale_factor(void);
  
@@ -358,58 +37,16 @@ index cc33688..9858774 100644
 +/* Print one line at the normal scale, below the banner. */
 +void simplefb_line(const char *text);
 +
-+/* Blank the panel and reset the text cursor. */
-+void simplefb_clear(void);
-+
-+/* Print one line centred on the panel at the given integer scale. */
-+void simplefb_center(const char *text, int scale);
-+
  typedef struct _font_params {
  	int width;
  	int height;
-diff --git a/lib/simplefb/simplefb.c b/lib/simplefb/simplefb.c
-index 4195aba..f031109 100644
---- a/lib/simplefb/simplefb.c
-+++ b/lib/simplefb/simplefb.c
-@@ -15,6 +15,9 @@
+diff -ruN uni-a/lib/simplefb/simplefb.c uni-b/lib/simplefb/simplefb.c
+--- a/lib/simplefb/simplefb.c	2026-12-04 13:34:41.000000000 +0100
++++ b/lib/simplefb/simplefb.c	2026-12-06 09:29:13.597839391 +0100
+@@ -172,6 +172,48 @@
+ 	last_y = current_y;
+ }
  
- struct video_info *fb_info;
- 
-+/* where the last __simplefb_raw_print() stopped; simplefb_center() resets it */
-+static int simplefb_last_y;
-+
- static void clean_fbmem(void *fb, int width, int height, int stride)
- {
- 	memset(fb, 0x0, (width * height * stride));
-@@ -112,15 +115,14 @@ void __simplefb_raw_print(const char *text, int text_x, int text_y,
- 	int current_x = text_x;
- 	int current_y = text_y;
- 
--	static int last_y = 0;
--	if (last_y == 0) {
--		last_y = text_y;
-+	int max_x = fb_info->width - SCALED_FONTW;
-+
-+	if (simplefb_last_y == 0) {
-+		simplefb_last_y = text_y;
- 	} else {
--		current_y = last_y;
-+		current_y = simplefb_last_y;
- 	}
- 
--	int max_x = fb_info->width - SCALED_FONTW;
--
- 	for (int i = 0; i < l; i++) {
- 		// Special characters handling
- 		switch (text[i]) {
-@@ -169,7 +171,80 @@ void __simplefb_raw_print(const char *text, int text_x, int text_y,
- 		}
- 		current_x += SCALED_FONTW;
- 	}
--	last_y = current_y;
-+	simplefb_last_y = current_y;
-+}
-+
 +void simplefb_banner(const char *art)
 +{
 +	static const color c = { 255, 192, 0, 255 };
@@ -452,85 +89,22 @@ index 4195aba..f031109 100644
 +	__simplefb_raw_print(text, 0, FB_TEXT_TOP_PADDING, c);
 +}
 +
-+/* A blank screen, so a later draw starts from the top. */
-+void simplefb_clear(void)
-+{
-+	if (!fb_info)
-+		return;
-+
-+	clean_fbmem(fb_info->address, fb_info->width, fb_info->height, fb_info->stride);
-+	simplefb_last_y = 0;
-+}
-+
-+/* One line, centred on the panel, at the given integer scale. */
-+void simplefb_center(const char *text, int scale)
-+{
-+	static const color c = { 255, 255, 255, 255 };
-+	int x, y, saved;
-+
-+	if (!fb_info || !text)
-+		return;
-+
-+	x = (fb_info->width - (int)strlen(text) * FONTW * scale) / 2;
-+	if (x < 0)
-+		x = 0;
-+	y = (fb_info->height - FONTH * scale) / 2;
-+
-+	saved = fb_info->scale_f;
-+	fb_info->scale_f = scale;
-+	simplefb_last_y = 0;
-+	__simplefb_raw_print(text, x, y, c);
-+	fb_info->scale_f = saved;
- }
- 
  static const color level_color[] = {
-diff --git a/main/main.c b/main/main.c
-index 579def3..4151cb1 100644
---- a/main/main.c
-+++ b/main/main.c
-@@ -6,26 +6,56 @@
+ 	[KERN_EMERG]	= {255,   0,   0, 255},
+ 	[KERN_ALERT]	= {255, 165,   0, 255},
+diff -ruN uni-a/main/main.c uni-b/main/main.c
+--- a/main/main.c	2026-12-04 13:34:41.000000000 +0100
++++ b/main/main.c	2026-12-06 09:29:13.598084851 +0100
+@@ -6,6 +6,7 @@
  #include <board.h>
  #include <drivers/framework.h>
  #include <lib/console.h>
 +#include <lib/simplefb.h>
-+#include <lib/libfdt/libfdt.h>
  #include <main/boot.h>
  #include <main/main.h>
  #include <lib/debug.h>
-+#include <string.h>
+@@ -14,15 +15,14 @@
  
- extern struct board_data board_ops;
- 
-+/* S-Boot started us in its charging mode: draw the charge, do not boot. */
-+int jackpotlte_charger_boot;
-+
-+/*
-+ * S-Boot starts the kernel in its charging mode when a charger powered the
-+ * device on (or after a shutdown on a charger): the command line in the DTB
-+ * it passes in x0 says androidboot.mode=charger. uniLoader uses its own
-+ * embedded DTB, so carry the mode over from S-Boot's.
-+ */
-+static int sboot_charger_mode(void *dtb)
-+{
-+	static const char mode[] = "androidboot.mode=charger";
-+	int off, len, n = sizeof(mode) - 1;
-+	const char *args;
-+
-+	if (!dtb || fdt_check_header(dtb))
-+		return 0;
-+	off = fdt_path_offset(dtb, "/chosen");
-+	if (off < 0)
-+		return 0;
-+	args = fdt_getprop(dtb, off, "bootargs", &len);
-+	if (!args || len < n)
-+		return 0;
-+	for (int i = 0; i + n <= len; i++)
-+		if (!memcmp(args + i, mode, n))
-+			return 1;
-+
-+	return 0;
-+}
-+
  static void print_splash(void)
  {
 -	printk(KERN_INFO, "             .__.____                     .___\n");
@@ -539,9 +113,10 @@ index 579def3..4151cb1 100644
 -	printk(KERN_INFO, "|  |  /   |  \\  |    |__(  <_> ) __ \\_/ /_/ \\  ___/|  |\\/\n");
 -	printk(KERN_INFO, "|____/|___|  /__|_______ \\____(____  /\\____ |\\___  >__|\n");
 -	printk(KERN_INFO, "           \\/           \\/         \\/      \\/    \\/\n");
--
+ 
 -	printk(KERN_INFO, "passed board initialization\n");
 -	printk(KERN_INFO, "welcome to uniLoader %s on %s\n", VER_TAG, board_ops.name);
++
 +	simplefb_banner("             .__.____                     .___\n"
 +			" __ __  ____ |__|    |    _________     __| _/___________\n"
 +			"|  |  \\/    \\|  |    |   /  _ \\__  \\   / __ |/ __ \\_  __\\\n"
@@ -550,23 +125,11 @@ index 579def3..4151cb1 100644
 +			"           \\/           \\/         \\/      \\/    \\/\n");
  }
  
--void main(void* dt, void* kernel, void* ramdisk)
-+void main(void* dt, void* kernel, void* ramdisk, void* sboot_dt)
- {
- 	early_console_init();
- 	INITCALL(board_ops.ops.early_init);
-@@ -36,6 +66,16 @@ void main(void* dt, void* kernel, void* ramdisk)
+ void main(void* dt, void* kernel, void* ramdisk)
+@@ -36,6 +36,8 @@
  
  	INITCALL(board_ops.ops.late_init);
  
-+	jackpotlte_charger_boot = sboot_charger_mode(sboot_dt);
-+	if (jackpotlte_charger_boot) {
-+		printk(KERN_INFO, "S-Boot charging mode\n");
-+		if (board_ops.ops.charger)
-+			board_ops.ops.charger();
-+		printk(KERN_INFO, "power key: booting\n");
-+	}
-+
 +	simplefb_line("Loading Linux\n");
 +
  	boot_kernel(dt, kernel, ramdisk);

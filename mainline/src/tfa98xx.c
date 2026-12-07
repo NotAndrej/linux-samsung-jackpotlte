@@ -16,10 +16,12 @@
 
 #include <linux/bitfield.h>
 #include <linux/delay.h>
+#include <linux/firmware.h>
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/mod_devicetable.h>
 #include <linux/module.h>
+#include <linux/of.h>
 #include <linux/regmap.h>
 #include <sound/pcm_params.h>
 #include <sound/soc.h>
@@ -79,6 +81,7 @@ struct tfa98xx_chip {
 };
 
 struct tfa98xx {
+	struct device *dev;
 	struct regmap *regmap;
 	const struct tfa98xx_chip *chip;
 	struct regmap_field *fields[F_NUM];
@@ -437,6 +440,61 @@ static int tfa98xx_init(struct tfa98xx *tfa98xx,
 	return regmap_field_write(tfa98xx->fields[F_SPKE], 1);
 }
 
+/*
+ * The excursion/thermal protection runs on the amplifier's CoolFlux DSP and
+ * needs the vendor container (speaker model, protection parameters and the DSP
+ * patch). Load it here only to check that it is present and is the right one;
+ * the DSP hand-off itself is not implemented yet, so the amplifier keeps
+ * running from the TDM input when the container is missing or wrong.
+ */
+#define TFA_CONTAINER_ID	0x4d50	/* "PM" in little endian */
+
+struct tfa_container_hdr {
+	__le16	id;
+	char	version[2];
+	char	subversion[2];
+	__le32	size;
+	__le32	crc;
+	__le16	rev;
+	char	customer[8];
+	char	application[8];
+	char	type[8];
+	__le16	ndev;
+	__le16	nprof;
+	__le16	nlivedata;
+} __packed;
+
+static void tfa98xx_load_container(struct tfa98xx *tfa98xx)
+{
+	struct device *dev = tfa98xx->dev;
+	const struct tfa_container_hdr *hdr;
+	const struct firmware *fw;
+	const char *name = "Tfa9872.cnt";
+	int ret;
+
+	of_property_read_string(dev->of_node, "nxp,firmware-name", &name);
+
+	ret = firmware_request_nowarn(&fw, name, dev);
+	if (ret) {
+		dev_info(dev, "DSP container %s not found, CoolFlux DSP stays off\n",
+			 name);
+		return;
+	}
+
+	hdr = (const struct tfa_container_hdr *)fw->data;
+	if (fw->size < sizeof(*hdr) ||
+	    le16_to_cpu(hdr->id) != TFA_CONTAINER_ID ||
+	    le32_to_cpu(hdr->size) > fw->size) {
+		dev_warn(dev, "%s is not a TFA container\n", name);
+	} else {
+		dev_info(dev, "DSP container %s: %.8s %.8s %.8s, %u device(s), %u profile(s)\n",
+			 name, hdr->customer, hdr->application, hdr->type,
+			 le16_to_cpu(hdr->ndev), le16_to_cpu(hdr->nprof));
+	}
+
+	release_firmware(fw);
+}
+
 static int tfa98xx_i2c_probe(struct i2c_client *i2c)
 {
 	struct device *dev = &i2c->dev;
@@ -455,6 +513,7 @@ static int tfa98xx_i2c_probe(struct i2c_client *i2c)
 		return -ENOMEM;
 
 	tfa98xx->chip = chip;
+	tfa98xx->dev = dev;
 
 	tfa98xx->regmap = devm_regmap_init_i2c(i2c, &tfa98xx_regmap);
 	if (IS_ERR(tfa98xx->regmap))
@@ -500,6 +559,8 @@ static int tfa98xx_i2c_probe(struct i2c_client *i2c)
 	ret = tfa98xx_init(tfa98xx, chip, &chip->revs[i]);
 	if (ret)
 		return dev_err_probe(dev, ret, "Failed to initialize device\n");
+
+	tfa98xx_load_container(tfa98xx);
 
 	return devm_snd_soc_register_component(dev, &tfa98xx_component,
 					       &tfa98xx_dai, 1);

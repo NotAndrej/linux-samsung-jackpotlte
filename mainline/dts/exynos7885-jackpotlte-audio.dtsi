@@ -181,7 +181,12 @@
 			type = "vi-sensing";
 		};
 
-		/* TFA9872 speaker-protection DSP, loaded into DSP DRAM */
+		/*
+		 * NXP "realtime" plugin for the TFA9872: an ABOX-side image
+		 * (Thumb code that runs on the Calliope). It is not the
+		 * amplifier's own protection DSP, which is loaded from
+		 * Tfa9872.cnt by the TFA driver.
+		 */
 		ext_bin_0: ext-bin@0 {
 			status = "okay";
 			samsung,name = "postmarketos/samsung-jackpotlte/tfadsp.bin";
@@ -203,12 +208,17 @@
 	status = "okay";
 	clock-frequency = <400000>;
 
-	/* TFA9872 mono smart amplifier on UAIF3 (I2S3), used without its DSP */
+	/*
+	 * TFA9872 mono smart amplifier on UAIF3 (I2S3). Its excursion/thermal
+	 * protection runs on the internal CoolFlux DSP, fed Tfa9872.cnt over
+	 * I2C; the driver leaves that DSP off and drives the amp from TDM.
+	 */
 	speaker: audio-codec@34 {
 		compatible = "nxp,tfa9872";
 		reg = <0x34>;
 		#sound-dai-cells = <0>;
 		sound-name-prefix = "Spk";
+		nxp,firmware-name = "postmarketos/samsung-jackpotlte/Tfa9872.cnt";
 	};
 };
 

@@ -23,7 +23,7 @@ diff -ruN uni-a/configs/jackpotlte_defconfig uni-b/configs/jackpotlte_defconfig
  CONFIG_FRAMEBUFFER_WIDTH=1080
  CONFIG_FRAMEBUFFER_HEIGHT=2200
  CONFIG_FRAMEBUFFER_STRIDE=4
-+CONFIG_LOGLEVEL=3
++CONFIG_LOGLEVEL=7
 diff -ruN uni-a/include/lib/simplefb.h uni-b/include/lib/simplefb.h
 --- a/include/lib/simplefb.h	2026-12-04 13:34:41.000000000 +0100
 +++ b/include/lib/simplefb.h	2026-12-06 09:29:13.597496798 +0100

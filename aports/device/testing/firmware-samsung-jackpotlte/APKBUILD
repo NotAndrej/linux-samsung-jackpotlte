@@ -33,6 +33,13 @@ package() {
 		install -Dm644 "$srcdir/$_repo-$_commit/firmware/$f" \
 			"$pkgdir/lib/firmware/$f"
 	done
+	# the MFC video codec firmware is request_firmware()'d from the default
+	# path too; the vendor name is mfc_fw.bin, mainline's s5p-mfc asks for
+	# s5p-mfc-v10.fw (the 7885 MFC is v11.x class, closest mainline match)
+	install -Dm644 "$srcdir/$_repo-$_commit/firmware/mfc_fw.bin" \
+		"$pkgdir/lib/firmware/mfc_fw.bin"
+	install -Dm644 "$srcdir/$_repo-$_commit/firmware/mfc_fw.bin" \
+		"$pkgdir/lib/firmware/s5p-mfc-v10.fw"
 }
 
 sha512sums=""

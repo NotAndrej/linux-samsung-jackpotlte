@@ -1,0 +1,13 @@
+[Unit]
+Description=Samsung Galaxy A8 (2018) power-profile governor mapping
+After=dbus.service power-profiles-daemon.service
+Wants=power-profiles-daemon.service
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/jackpotlte-power-profile
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

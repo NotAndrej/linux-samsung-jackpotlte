@@ -14,6 +14,7 @@ source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	jackpotlte-led.sh jackpotlte-led.service
 	jackpotlte-audio.sh jackpotlte-audio.service 50-jackpotlte.conf kwinrc 70-s6sy761-power.rules
 	90-scsc-p2p-unmanaged.conf
+	jackpotlte-power-profile.sh jackpotlte-power-profile.service
 	jackpotlte-bluetooth.sh jackpotlte-bluetooth.service
 	pmos@local-6b13d0a3.rsa.pub device-samsung-jackpotlte.post-install"
 install="$pkgname.post-install"
@@ -49,6 +50,12 @@ package() {
 		"$pkgdir/etc/skel/.config/kwinrc"
 	install -Dm644 "$startdir/70-s6sy761-power.rules" \
 		"$pkgdir/usr/lib/udev/rules.d/70-s6sy761-power.rules"
+	# Power profile (power-profiles-daemon) -> CPU/GPU governors. The same
+	# D-Bus interface is used by Plasma Mobile and Phosh.
+	install -Dm755 "$startdir/jackpotlte-power-profile.sh" \
+		"$pkgdir/usr/libexec/jackpotlte-power-profile"
+	install -Dm644 "$startdir/jackpotlte-power-profile.service" \
+		"$pkgdir/usr/lib/systemd/system/jackpotlte-power-profile.service"
 	# Bluetooth: the SCSC BT service client is behind the wlbt core, so hci0
 	# only appears after userspace sets the address and the enable parameter
 	install -Dm755 "$startdir/jackpotlte-bluetooth.sh" \
@@ -67,6 +74,8 @@ package() {
 		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-led.service"
 	ln -s ../jackpotlte-bluetooth.service \
 		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-bluetooth.service"
+	ln -s ../jackpotlte-power-profile.service \
+		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-power-profile.service"
 }
 
 nonfree_firmware() {
@@ -91,4 +100,6 @@ fb78c6f23280247f67ca66a7300d8dca1536beffb49a4946449be823292045dda05a4cdcfec7b342
 32cc0091a02da2e5dd17c094dc154a8ead306f00c573b396bcfadd1d801381149db1f29206fd5de2e83b66214cec6430f5d1cd49d1035ba45a78c4484c2ec502  pmos@local-6b13d0a3.rsa.pub
 b3c9ab803f1751b3ab698e25243b4c72c1579ab29c4477bd70119b3e45df9a46472ec9ba70a2748083e907fa567f542fb0db51e4180a6ecb051925560031fed1  device-samsung-jackpotlte.post-install
 290f7b598ede580270adeda7ef8837043de2090d8933139a0dcf70edea340b7c760a700a2ad276ed724da0b0f07e3aaa6706e8360f15651ae9b1fdf268f8b198  90-scsc-p2p-unmanaged.conf
+fc01134bc41281f69d59d686aec9c0c4985741a1e649641b7ec703793f49705414c5679c8924df48c008d31c451ca2edfa4da1f69889e16188253bbe6c9752fc  jackpotlte-power-profile.sh
+abe115fb7ddd674134267514eb171d19a1ffae31a914447acae5bc173ad09532e824b46629372ce2851aaf318033e2384af093339e65669ababc7a954bb3f160  jackpotlte-power-profile.service
 "

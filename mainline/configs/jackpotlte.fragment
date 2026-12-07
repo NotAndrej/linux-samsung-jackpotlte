@@ -120,6 +120,11 @@ CONFIG_DRM_EXYNOS7885_DECON=y
 CONFIG_DRM_PANFROST=y
 # GPU throttling by the G3D TMU (Panfrost registers as a devfreq cooling device)
 CONFIG_DEVFREQ_THERMAL=y
+# Only simple_ondemand is built otherwise; performance/powersave make the GPU
+# governor switchable from /sys/class/devfreq/11500000.gpu/governor (performance
+# removes the up-ramp of a short animation; it does not change the steady state).
+CONFIG_DEVFREQ_GOV_PERFORMANCE=y
+CONFIG_DEVFREQ_GOV_POWERSAVE=y
 
 # Keys
 CONFIG_INPUT=y

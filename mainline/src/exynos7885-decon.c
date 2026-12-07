@@ -12,10 +12,23 @@
  *
  * Buffers are physically contiguous (GEM DMA): with the DPU SysMMU in bypass
  * the DMA reads physical addresses.
+ *
+ * With the DT variant set the plane advertises an Arm AFBC modifier so the
+ * compositor allocates its scanout surface compressed, and a flip toggles
+ * IDMA_IN_CON.IDMA_AFBC_EN. Only the GF/VGF IDMA channels have the AFBC
+ * decoder; S-Boot leaves this window (WIN3) on G0, which does not, so the
+ * variant is off until the scanout is moved to GF.
+ *
+ * A second DT knob, "samsung,scanout-format", picks the IDMA input format:
+ * absent or 8888 keeps XRGB8888, 565 makes the plane RGB565 (half the scanout
+ * read bandwidth). The DECON dither block only ever reduces bit depth (a
+ * panel-side down-dither), so it cannot hide the banding of 5/6-bit content;
+ * RGB565 runs without it.
  */
 
 #include <linux/aperture.h>
 #include <linux/backlight.h>
+#include <linux/clk.h>
 #include <linux/delay.h>
 #include <linux/dma-mapping.h>
 #include <linux/interrupt.h>
@@ -24,6 +37,7 @@
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/platform_device.h>
+#include <linux/workqueue.h>
 
 #include <drm/clients/drm_client_setup.h>
 #include <drm/drm_atomic_helper.h>
@@ -53,7 +67,13 @@
 #define SHADOW_REG_UPDATE_REQ_GLOBAL	BIT(31)
 #define SHADOW_REG_UPDATE_REQ_WINS	0xf
 
-/* DPU DMA, IDMA channel G0 */
+/* DPU DMA, IDMA channel G0 (WIN3; AFBC is GF/VGF only) */
+#define IDMA_IN_CON			0x0008
+#define IDMA_IMG_FORMAT(v)		((v) << 11)
+#define IDMA_IMG_FORMAT_MASK		(0x1f << 11)
+#define IDMA_IMG_FORMAT_XRGB8888	4
+#define IDMA_IMG_FORMAT_RGB565		8
+#define IDMA_AFBC_EN			BIT(7)
 #define IDMA_SRC_SIZE			0x0010
 #define IDMA_SRC_SIZE_H(v)		(((v) >> 16) & 0x3fff)
 #define IDMA_SRC_SIZE_W(v)		((v) & 0x3fff)
@@ -61,6 +81,7 @@
 #define IDMA_IMG_SIZE			0x0018
 #define IDMA_IMG_W(v)			((v) & 0x1fff)
 #define IDMA_IN_BASE_ADDR_Y		0x0040
+#define IDMA_IN_BASE_ADDR_C		0x0044
 
 #define SHADOW_UPDATE	(SHADOW_REG_UPDATE_REQ_GLOBAL | SHADOW_REG_UPDATE_REQ_WINS)
 
@@ -81,6 +102,19 @@ struct decon7885 {
 	/* the bootloader's buffer, black; shown while the CRTC is off */
 	phys_addr_t boot_fb;
 
+	/* AFBC scanout modifier from the DT, or DRM_FORMAT_MOD_LINEAR */
+	u64 afbc_modifier;
+
+	/*
+	 * Optional floor for the ACPM "mif" (memory bus) clock, in Hz. The
+	 * clock provider only appears once the fvp firmware has been loaded
+	 * from the rootfs, so the floor is applied from a retrying work
+	 * instead of holding up the display probe.
+	 */
+	unsigned long mif_rate;
+	unsigned int mif_retries;
+	struct delayed_work mif_work;
+
 	/* flip completion, sent at the frame start that latched it */
 	struct drm_pending_vblank_event *event;	/* under drm.event_lock */
 	bool vblank_enabled;
@@ -88,21 +122,44 @@ struct decon7885 {
 
 #define to_decon(d) container_of(d, struct decon7885, drm)
 
-static void decon_scanout(struct decon7885 *decon, dma_addr_t addr, u32 pitch)
+static void decon_scanout(struct decon7885 *decon, dma_addr_t addr, u32 pitch,
+			  u32 format, bool afbc)
 {
 	u32 w = decon->mode.hdisplay;
 	u32 h = decon->mode.vdisplay;
+	u32 bpp = format == DRM_FORMAT_RGB565 ? 2 : 4;
+	u32 fmt = format == DRM_FORMAT_RGB565 ? IDMA_IMG_FORMAT_RGB565 :
+						IDMA_IMG_FORMAT_XRGB8888;
+	u32 sh = afbc ? ALIGN(h, 16) : h;
+	u32 in_con;
 
 	/*
 	 * IDMA reads rows of SRC_SIZE width (the buffer pitch in pixels) and
 	 * crops to IMG_SIZE (the visible width). Programming these lets G0
-	 * scan out buffers whose pitch is not exactly hdisplay*4, which is
+	 * scan out buffers whose pitch is not exactly hdisplay*bpp, which is
 	 * every GPU/GBM buffer (Mesa aligns the linear stride to 64).
+	 *
+	 * With AFBC the "pitch" GBM reports is the AFBC row pitch, so pitch/bpp
+	 * is the superblock-aligned width; the allocated height is rounded up
+	 * to a superblock row. The decoder also needs the (equal) body base
+	 * address and the enable bit.
 	 */
-	writel((h << 16) | (pitch / 4), decon->idma + IDMA_SRC_SIZE);
+	writel((sh << 16) | (pitch / bpp), decon->idma + IDMA_SRC_SIZE);
 	writel((h << 16) | w, decon->idma + IDMA_IMG_SIZE);
 	writel(0, decon->idma + IDMA_SRC_OFFSET);
 	writel(lower_32_bits(addr), decon->idma + IDMA_IN_BASE_ADDR_Y);
+
+	in_con = readl(decon->idma + IDMA_IN_CON);
+	in_con &= ~IDMA_IMG_FORMAT_MASK;
+	in_con |= IDMA_IMG_FORMAT(fmt);
+	if (afbc) {
+		writel(lower_32_bits(addr), decon->idma + IDMA_IN_BASE_ADDR_C);
+		in_con |= IDMA_AFBC_EN;
+	} else {
+		in_con &= ~IDMA_AFBC_EN;
+	}
+	writel(in_con, decon->idma + IDMA_IN_CON);
+
 	writel(SHADOW_UPDATE, decon->regs + SHADOW_REG_UPDATE_REQ);
 }
 
@@ -149,11 +206,16 @@ static int decon_check(struct drm_simple_display_pipe *pipe,
 
 	/*
 	 * G0 reads rows of the pitch (programmed into SRC_SIZE) and crops to
-	 * the panel width, so any 4-aligned pitch at least as wide as the
+	 * the panel width, so any bpp-aligned pitch at least as wide as the
 	 * panel works. Mesa's linear buffers are 64-aligned (1088 px for the
-	 * 1080 panel); requiring pitch == hdisplay * 4 rejected them.
+	 * 1080 panel); requiring pitch == hdisplay * bpp rejected them.
+	 *
+	 * An AFBC buffer's "pitch" is the AFBC row pitch, not a linear stride,
+	 * so the linear check does not apply (the modifier itself is validated
+	 * against the plane's list by the DRM core).
 	 */
-	if (fb && fb->pitches[0] < decon->mode.hdisplay * 4)
+	if (fb && fb->modifier == DRM_FORMAT_MOD_LINEAR &&
+	    fb->pitches[0] < decon->mode.hdisplay * fb->format->cpp[0])
 		return -EINVAL;
 	return 0;
 }
@@ -176,7 +238,8 @@ static void decon_disable(struct drm_simple_display_pipe *pipe)
 	if (decon->backlight)
 		backlight_disable(decon->backlight);
 	/* the plane's buffer may go away: show black until the next enable */
-	decon_scanout(decon, decon->boot_fb, decon->mode.hdisplay * 4);
+	decon_scanout(decon, decon->boot_fb, decon->mode.hdisplay * 4,
+		      DRM_FORMAT_XRGB8888, false);
 	drm_crtc_vblank_off(&pipe->crtc);
 }
 
@@ -191,7 +254,8 @@ static void decon_update(struct drm_simple_display_pipe *pipe,
 
 	if (active && state->fb)
 		decon_scanout(decon, drm_fb_dma_get_gem_addr(state->fb, state, 0),
-			      state->fb->pitches[0]);
+			      state->fb->pitches[0], state->fb->format->format,
+			      state->fb->modifier != DRM_FORMAT_MOD_LINEAR);
 
 	if (!event)
 		return;
@@ -257,6 +321,39 @@ static const u32 decon_formats[] = {
 	DRM_FORMAT_XRGB8888,
 };
 
+static const u32 decon_formats_565[] = {
+	DRM_FORMAT_RGB565,
+};
+
+/*
+ * The AFBC scanout variant comes from the DT ("samsung,afbc-variant"): absent
+ * or 0 stays linear, 1..4 pick an Arm AFBC modifier. The IDMA has no register
+ * describing the layout, so which variant it accepts has to be confirmed on
+ * the panel; panfrost on the G71 (Bifrost v6) can produce all of these. This
+ * only decodes on the GF/VGF channels, not the G0 this window uses.
+ */
+static u64 decon_afbc_modifier(u32 variant)
+{
+	switch (variant) {
+	case 1:
+		return DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 |
+					       AFBC_FORMAT_MOD_SPARSE);
+	case 2:
+		return DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 |
+					       AFBC_FORMAT_MOD_SPARSE |
+					       AFBC_FORMAT_MOD_SPLIT);
+	case 3:
+		return DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_16x16 |
+					       AFBC_FORMAT_MOD_SPARSE |
+					       AFBC_FORMAT_MOD_YTR);
+	case 4:
+		return DRM_FORMAT_MOD_ARM_AFBC(AFBC_FORMAT_MOD_BLOCK_SIZE_32x8 |
+					       AFBC_FORMAT_MOD_SPARSE);
+	default:
+		return DRM_FORMAT_MOD_LINEAR;
+	}
+}
+
 DEFINE_DRM_GEM_DMA_FOPS(decon_fops);
 
 static const struct drm_driver decon_driver = {
@@ -294,6 +391,42 @@ static void decon_init_mode(struct decon7885 *decon, u32 width, u32 height)
 	drm_mode_set_name(mode);
 }
 
+/*
+ * UI animation on this SoC is limited by DRAM bandwidth, not by the GPU or CPU
+ * clock: Samsung keeps a 1.352 GHz floor on the MIF domain while the 1080p
+ * panel scans out and asks for 1.79-2.0 GHz at the top GPU OPPs. Mainline has
+ * no MIF consumer at all, so the domain stays wherever S-Boot left it. This
+ * pins it when the DT asks for it; the ACPM clock provider is only registered
+ * after the fvp firmware loads from the rootfs, so retry for a minute.
+ */
+static void decon_mif_floor(struct work_struct *work)
+{
+	struct decon7885 *decon =
+		container_of(work, struct decon7885, mif_work.work);
+	struct device *dev = decon->drm.dev;
+	struct clk *mif;
+	int ret;
+
+	mif = devm_clk_get_optional(dev, "mif");
+	if (IS_ERR(mif)) {
+		if (PTR_ERR(mif) == -EPROBE_DEFER && ++decon->mif_retries < 60) {
+			schedule_delayed_work(&decon->mif_work, HZ);
+			return;
+		}
+		dev_warn(dev, "MIF clock unavailable: %pe\n", mif);
+		return;
+	}
+	if (!mif)
+		return;
+
+	ret = clk_set_rate(mif, decon->mif_rate);
+	if (ret)
+		dev_warn(dev, "cannot set MIF to %lu Hz: %d\n",
+			 decon->mif_rate, ret);
+	else
+		dev_info(dev, "MIF floor: %lu Hz\n", decon->mif_rate);
+}
+
 static int decon_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -301,8 +434,12 @@ static int decon_probe(struct platform_device *pdev)
 	struct drm_device *drm;
 	struct device_node *fb_np;
 	struct resource fb_res;
+	const u64 *modifiers = NULL;
+	u64 afbc_mods[3];
+	const u32 *formats = decon_formats;
+	unsigned int num_formats = ARRAY_SIZE(decon_formats);
 	void *fb;
-	u32 size;
+	u32 size, afbc_variant = 0, scanout_format = 0, mif_freq;
 	int irq, ret;
 
 	decon = devm_drm_dev_alloc(dev, &decon_driver, struct decon7885, drm);
@@ -375,9 +512,44 @@ static int decon_probe(struct platform_device *pdev)
 		return ret;
 	drm_connector_helper_add(&decon->connector, &decon_connector_helper_funcs);
 
+	/*
+	 * The plane exposes one format: RGB565 halves the scanout read
+	 * bandwidth, XRGB8888 is the bootloader's untouched default.
+	 */
+	if (!of_property_read_u32(dev->of_node, "samsung,scanout-format",
+				  &scanout_format) && scanout_format == 565) {
+		formats = decon_formats_565;
+		num_formats = ARRAY_SIZE(decon_formats_565);
+		dev_info(dev, "RGB565 scanout (IDMA format %u)\n",
+			 IDMA_IMG_FORMAT_RGB565);
+	}
+
+	of_property_read_u32(dev->of_node, "samsung,afbc-variant", &afbc_variant);
+	decon->afbc_modifier = decon_afbc_modifier(afbc_variant);
+	if (decon->afbc_modifier != DRM_FORMAT_MOD_LINEAR) {
+		afbc_mods[0] = decon->afbc_modifier;
+		afbc_mods[1] = DRM_FORMAT_MOD_LINEAR;
+		afbc_mods[2] = DRM_FORMAT_MOD_INVALID;
+		modifiers = afbc_mods;
+		dev_info(dev, "AFBC scanout: modifier 0x%016llx\n",
+			 decon->afbc_modifier);
+	}
+
+	/*
+	 * "samsung,mif-freq" (Hz) is off by default. It pins the memory bus;
+	 * the display must still come up if the ACPM clock is not there yet,
+	 * so the work is scheduled rather than looked up here.
+	 */
+	if (!of_property_read_u32(dev->of_node, "samsung,mif-freq",
+				  &mif_freq) && mif_freq) {
+		decon->mif_rate = mif_freq;
+		INIT_DELAYED_WORK(&decon->mif_work, decon_mif_floor);
+		schedule_delayed_work(&decon->mif_work, 0);
+	}
+
 	ret = drm_simple_display_pipe_init(drm, &decon->pipe, &decon_pipe_funcs,
-					   decon_formats, ARRAY_SIZE(decon_formats),
-					   NULL, &decon->connector);
+					   formats, num_formats,
+					   modifiers, &decon->connector);
 	if (ret)
 		return ret;
 
@@ -409,6 +581,10 @@ static int decon_probe(struct platform_device *pdev)
 static void decon_remove(struct platform_device *pdev)
 {
 	struct drm_device *drm = platform_get_drvdata(pdev);
+	struct decon7885 *decon = to_decon(drm);
+
+	if (decon->mif_rate)
+		cancel_delayed_work_sync(&decon->mif_work);
 
 	drm_dev_unplug(drm);
 	drm_atomic_helper_shutdown(drm);

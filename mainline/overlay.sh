@@ -239,3 +239,10 @@ grep -q 'CONFIG_VIDEO_SR846' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K6A3/a obj-$(
 
 SR846INC='#include "exynos7885-jackpotlte-sr846.dtsi"'
 grep -qF "$SR846INC" "$DTS" || printf '\n%s\n' "$SR846INC" >> "$DTS"
+
+# Video codec: keep the MFC and its SysMMU off. Their MFCMSCL clocks are
+# ACPM-managed; the direct CMU model faults when the codec is opened.
+cp "$M/dts/exynos7885-jackpotlte-mfc.dtsi" \
+	"$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte-mfc.dtsi"
+MFCINC='#include "exynos7885-jackpotlte-mfc.dtsi"'
+grep -qF "$MFCINC" "$DTS" || printf '\n%s\n' "$MFCINC" >> "$DTS"

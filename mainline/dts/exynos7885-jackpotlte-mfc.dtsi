@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Galaxy A8 (2018) SM-A530F: video codec.
+ *
+ * The MFC, its SysMMU and the MSCL/JPEG/G2D blocks share the MFCMSCL
+ * power island, and on this SoC the clocks for that island are driven by
+ * the ACPM firmware, not a directly writable CMU: the vendor tree only
+ * exposes a tiny clock-controller@12060000 and talks to ACPM over an IPC
+ * channel. The direct-MMIO CMU_MFCMSCL model in patches 0073/0075 is
+ * therefore wrong. When udev's v4l_id opens /dev/video after boot, the
+ * driver powers the codec on, the SysMMU resumes, and enabling
+ * GATE_SMMU_MFCMSCL reads a register in the powered-off island, which
+ * faults (machine check) and panics.
+ *
+ * Keep the nodes disabled until the clock/power path is modelled the way
+ * the firmware expects.
+ */
+
+&mfc {
+	status = "disabled";
+};
+
+&sysmmu_mfcmscl {
+	status = "disabled";
+};

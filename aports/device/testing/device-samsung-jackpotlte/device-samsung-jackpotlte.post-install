@@ -5,4 +5,26 @@ REPO="https://notandrej.github.io/jackpotlte-apk/"
 if wget -q -O /dev/null "$REPO/aarch64/APKINDEX.tar.gz" 2>/dev/null; then
 	grep -qF "$REPO" /etc/apk/repositories 2>/dev/null || echo "$REPO" >> /etc/apk/repositories
 fi
+
+# systemd asks the /tmp tmpfs for usrquota, but this kernel is built without
+# CONFIG_TMPFS_QUOTA, so tmpfs rejects the option and tmp.mount fails. Ship
+# the unit without the quota option so /tmp mounts as tmpfs.
+cat > /etc/systemd/system/tmp.mount <<'EOF'
+[Unit]
+Description=Temporary Directory /tmp
+Documentation=https://systemd.io/TEMPORARY_DIRECTORIES
+Documentation=man:file-hierarchy(7)
+Documentation=https://systemd.io/API_FILE_SYSTEMS
+ConditionPathIsSymbolicLink=!/tmp
+DefaultDependencies=no
+Conflicts=umount.target
+Before=local-fs.target umount.target
+After=swap.target
+
+[Mount]
+What=tmpfs
+Where=/tmp
+Type=tmpfs
+Options=mode=1777,strictatime,nosuid,nodev,size=50%,nr_inodes=1m
+EOF
 exit 0

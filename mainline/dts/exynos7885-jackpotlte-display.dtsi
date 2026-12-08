@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Display hand-off for the Samsung Galaxy A8 (2018).
- *
- * S-Boot leaves DECON0 (video mode), DSIM and the panel configured and points
- * the DPU DMA channel G0 at 0xec000000; exynos7885-decon keeps that setup and
- * only flips the buffer. The kernel just needs the board's buffer geometry and
- * the DECON node enabled.
+ * Display hand-off for the Galaxy A8 (2018): S-Boot leaves DECON0, DSIM and
+ * the panel configured with DPU DMA G0 at 0xec000000; the kernel only needs
+ * the buffer geometry and the DECON node enabled.
  */
 
 / {
@@ -40,11 +37,7 @@
 		};
 	};
 
-	/*
-	 * 3000 mAh Li-ion (EB-BA530ABE), the stock SM-A530F pack.  Technology
-	 * and the design values feed POWER_SUPPLY_PROP_TECHNOLOGY and the
-	 * capacity estimate; the label strings are on the fuel-gauge node.
-	 */
+	/* 3000 mAh Li-ion (EB-BA530ABE), the stock SM-A530F pack */
 	battery: battery {
 		compatible = "simple-battery";
 		device-chemistry = "lithium-ion";
@@ -64,28 +57,23 @@
 	width-mm = <63>;
 	height-mm = <130>;
 	/*
-	 * IDMA input format. <8888> (or absent) keeps the bootloader's
-	 * XRGB8888; <565> scans out RGB565 and halves the read bandwidth.
-	 * The DECON dither only reduces bit depth (a panel-side down-dither),
-	 * so it cannot up-dither RGB565 to hide banding; 565 runs without it.
+	 * IDMA input format: <8888> (or absent) keeps the bootloader's XRGB8888,
+	 * <565> scans out RGB565 at half the read bandwidth. The DECON dither
+	 * only reduces bit depth, so 565 runs without it.
 	 */
 	samsung,scanout-format = <8888>;
 	/*
-	 * AFBC scanout of the KWin surface (16x16 sparse). 0 keeps the
-	 * linear G0 path. Only the GF/VGF IDMA channels have the AFBC
-	 * decoder, and S-Boot leaves WIN3 on the G0 channel: 1..4 are for
-	 * after the scanout is moved to GF, otherwise the panel corrupts.
-	 * 2: split, 3: YTR, 4: 32x8.
+	 * AFBC scanout (16x16 sparse). 0 keeps the linear G0 path; only GF/VGF
+	 * decode AFBC and S-Boot leaves WIN3 on G0, so 1..4 corrupt the panel
+	 * until the scanout is moved. 2: split, 3: YTR, 4: 32x8.
 	 */
 	samsung,afbc-variant = <0>;
 	/*
 	 * ACPM DVFS clock 0 is "mif", the memory bus. No mainline driver
-	 * requests it, so it stays at the rate S-Boot left. Samsung floors it
-	 * at 1.352 GHz while the 1080p panel scans out and asks for 1.79-2.0
-	 * GHz at the top GPU OPPs. "samsung,mif-freq" (Hz) pins it from the
-	 * DECON driver once the ACPM clock appears; off by default. Compare
-	 * GPU busy/frequency, frame pacing and battery current with and
-	 * without it, e.g. <1352000000> or <1794000000>.
+	 * requests it, so it stays where S-Boot left it; Samsung floors it at
+	 * 1.352 GHz while the 1080p panel scans out and asks for 1.79-2.0 GHz
+	 * at the top GPU OPPs. "samsung,mif-freq" (Hz) pins it from the DECON
+	 * driver once the ACPM clock appears.
 	 */
 	clocks = <&acpm_ipc 0>;
 	clock-names = "mif";
@@ -250,9 +238,8 @@
 
 /* Mali-G71 MP2 on Panfrost. S-Boot leaves the G3D domain on and PLL_G3D at
  * 343 MHz; the gpu node's <&acpm_ipc 4> clock reports that rate and drives
- * devfreq via gpu_opp_table. No power-domains/regulator: the generic
- * exynos-pd driver has no pd_g3d match, and panfrost treats zero supplies as
- * optional. Same enable as the sibling gta3xlwifi board. */
+ * devfreq via gpu_opp_table. No power-domains/regulator: exynos-pd has no
+ * pd_g3d match and panfrost treats zero supplies as optional. */
 &gpu {
 	status = "okay";
 };

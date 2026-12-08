@@ -1,25 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Samsung S2MU004 USB Type-C support for the Galaxy A8 (2018).
- *
- * The S2MU004 is one chip with several I2C slave addresses. Two of them touch
- * the USB-C connector:
- *
- *  - the charger/MUIC block at 0x3d on i2c_1 routes D+/D- to the AP (and back)
- *    and owns the OTG boost that supplies VBUS. It is exposed here as a small
- *    "samsung,s2mu004-muic" driver that sets the D+/D- switch once and
- *    registers the "otg-vbus" regulator used by the port.
- *
- *  - the USB-PD / CC block at 0x3c on i2c_0 watches the CC lines and reports
- *    the negotiated role in PLUG_MON2: it says whether the partner is a source
- *    (we end up UFP, a device) or a sink (we end up DFP, a host). The
- *    "samsung,s2mu004-usbpd" driver follows that, drives the USB role switch
- *    dwc3 is bound to, and turns the OTG boost on or off.
- *
+ * Samsung S2MU004 USB Type-C (Galaxy A8 2018). Two I2C slaves touch the
+ * connector: the charger/MUIC block at 0x3d on i2c_1, which routes D+/D- to
+ * the AP and owns the OTG boost, and the USB-PD/CC block at 0x3c on i2c_0,
+ * which watches the CC lines and reports the negotiated role in PLUG_MON2.
  * Register meanings, thresholds and the OTG sequence are from the downstream
- * kernel (drivers/muic/s2mu004*, drivers/ccic/s2mu004-usbpd.c,
- * drivers/battery_v2/s2mu004_charger.c) and match the pokes that used to run
- * from the initramfs.
+ * kernel (drivers/muic/s2mu004*, drivers/ccic/s2mu004-usbpd.c).
  */
 
 #include <linux/bitfield.h>
@@ -38,9 +24,7 @@
 #include <linux/regulator/of_regulator.h>
 #include <linux/usb/role.h>
 
-/* ------------------------------------------------------------------ */
-/* S2MU004 charger/MUIC block (0x3d, i2c_1)                            */
-/* ------------------------------------------------------------------ */
+/* S2MU004 charger/MUIC block (0x3d, i2c_1) */
 
 #define S2MU004_PMIC_MUIC_INT1M		0x08
 #define S2MU004_PMIC_MUIC_INT2M		0x09
@@ -303,9 +287,7 @@ static struct i2c_driver s2mu004_muic_driver = {
 	.probe = s2mu004_muic_probe,
 };
 
-/* ------------------------------------------------------------------ */
-/* S2MU004 USB-PD/CC block (0x3c, i2c_0)                               */
-/* ------------------------------------------------------------------ */
+/* S2MU004 USB-PD/CC block (0x3c, i2c_0) */
 
 #define S2MU004_CC_PD_CTRL		0x01
 #define S2MU004_CC_PD_CTRL_2		0x02

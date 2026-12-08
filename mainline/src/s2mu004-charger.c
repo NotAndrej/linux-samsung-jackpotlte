@@ -1,29 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Charger of the Samsung S2MU004 IF-PMIC (Galaxy A8 2018, SM-A530F).
- *
- * The S2MU004 charger/MUIC block sits at I2C address 0x3d on i2c_1 and owns
- * VBUS detection and the charging state.  There was no mainline driver for it,
- * so the battery's status was derived from the fuel gauge's instantaneous
- * current: while a full battery tapers off the current hovers around zero and
- * the reported status flipped between "Charging" and "Discharging" on every
- * read.  Read the charger's own state instead:
- *
- *   CHG_STATUS0  bits[7:5]  wired input (VBUS): 0 no input, 3/5 charging,
- *                           2 over-voltage; any non-zero value means VBUS.
- *   CHG_STATUS1  bit0 DONE, bit1 TOP-OFF; bits[6:3] fault code, 3/4 means the
- *                charging watchdog suspended/reset charging.
- *   CHG_STATUS3  bit0 battery detected.
- *
- * ONLINE is then VBUS presence and STATUS the charge phase, neither of which
- * depends on one ambiguous current sample.  S-Boot may leave the charger's 80 s
- * watchdog enabled, so the poll kicks it and restarts charging if a watchdog
- * fault suspended it.
- *
- * The device is created as an MFD cell by the S2MU004 MUIC driver
- * (s2mu004-typec.c, which owns this I2C slave) and borrows its regmap.
- * Register meanings and the watchdog handshake are from the downstream kernel
- * (drivers/battery_v2/s2mu004_charger.c).
+ * Samsung S2MU004 IF-PMIC charger (Galaxy A8 2018). Owns VBUS detection and
+ * the charging state, so the battery status does not flip on the fuel gauge's
+ * near-zero current as a full pack tapers off. Created as an MFD cell by the
+ * MUIC driver (s2mu004-typec.c) and borrows its regmap; register meanings and
+ * the 80 s watchdog handshake are from the downstream kernel.
  */
 
 #include <linux/bitfield.h>
@@ -94,10 +75,7 @@ static int s2mu004_chg_get_online(struct s2mu004_chg *chg, int *online)
 	if (ret)
 		return ret;
 
-	/*
-	 * Any non-zero wired-input state (normal, over-voltage, under-voltage)
-	 * means a cable is attached and VBUS is present.
-	 */
+	/* any non-zero wired-input state (normal, OV, UV) means VBUS present */
 	*online = FIELD_GET(S2MU004_CHGIN_MASK, val) != S2MU004_CHGIN_NONE;
 
 	return 0;

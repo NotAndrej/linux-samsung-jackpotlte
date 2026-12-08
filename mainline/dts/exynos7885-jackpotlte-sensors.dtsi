@@ -1,26 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Galaxy A8 (2018) SM-A530F: sensors.
- *
- * The board does *not* put the accelerometer/gyroscope/magnetometer/
- * ambient-light/proximity/barometer on I2C to the AP. They live behind the
- * Samsung SSP sensor-hub MCU (an STM32F) wired to USI2 as SPI (gpp7/gpp8),
- * exactly as the stock kernel's exynos7885-jackpotlte_eur_open_03.dts does
- * (STM32F@0, "ssp,STM32F"). The hub multiplexes them; the AP only talks the
- * SSP protocol to the hub.
- *
- * Mainline has that protocol: the ssp_sensors driver in
- * drivers/iio/common/ssp_sensors/ (plus the ssp-accelerometer / ssp-gyroscope
- * IIO consumers). The node below is the A8's wiring of it; patch 0071 adds the
- * "samsung,sensorhub-jackpotlte" match, which also knows how to flash the
- * STM32F410 through its bootloader when the hub does not run.
- *
- * The one hall/cover switch is a plain GPIO (gpa0-3) and is exposed through
- * gpio-keys as an input switch, which mainline supports directly.
- *
- * The grip sensor (Abov A96T3X6) hangs on i2c_5 @0x20; the a96t3x6 input
- * driver reports grip/release as EV_REL/REL_MISC. Its own firmware runs from
- * the chip's flash, the vendor update image is not needed to use it.
+ * Galaxy A8 (2018) SM-A530F sensors. The motion/light/proximity sensors are
+ * not on I2C to the AP: they sit behind the Samsung SSP hub MCU (STM32F) on
+ * USI2 as SPI. The grip sensor (A96T3X6) is separate, on i2c_5; the hall
+ * switch is a plain GPIO.
  */
 
 #include <dt-bindings/clock/exynos7885.h>
@@ -30,7 +13,7 @@
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/soc/samsung,exynos-usi.h>
 
-/* --- cover/hall switch (gpa0-3), reported as a lid switch --- */
+/* cover/hall switch (gpa0-3), reported as a lid switch */
 / {
 	/* fixed 1.8 V ADC reference, on in S-Boot and in the vendor tree */
 	vdd_adc: regulator-adc-vdd {
@@ -64,7 +47,7 @@
 	};
 };
 
-/* --- SSP sensor hub on USI2 as SPI --- */
+/* SSP sensor hub on USI2 as SPI */
 
 &pinctrl_alive {
 	ssp_int: ssp-int-pins {
@@ -150,7 +133,7 @@
 	};
 };
 
-/* --- grip sensor (Abov A96T3X6) on i2c_5 --- */
+/* grip sensor (Abov A96T3X6) on i2c_5 */
 &i2c_5 {
 	status = "okay";
 	clock-frequency = <400000>;
@@ -167,9 +150,8 @@
 };
 
 /*
- * AP and Wi-Fi thermistors on ADC channels 0 and 6. The lookup tables are
- * the vendor ones (ADC code -> tenths of a degree Celsius); the driver
- * interpolates between the points the same way.
+ * AP and Wi-Fi thermistors on ADC channels 0 and 6; the lookup tables are the
+ * vendor ones (ADC code -> tenths of a degree Celsius).
  */
 &adc {
 	vdd-supply = <&vdd_adc>;

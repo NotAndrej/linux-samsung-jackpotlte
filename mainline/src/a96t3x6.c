@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Abov A96T3X6 grip (SAR) sensor
- *
- * The A96T3X6 is a capacitive proximity sensor used on the sides of the
- * Galaxy A8 (2018) for grip rejection. The chip runs its own firmware from
- * its internal flash and reports a press/release through an interrupt, so
- * no firmware blob is needed here; the vendor update image is only required
- * to reflash a chip whose firmware is older than the vendor's.
- *
- * Events are the vendor ones: EV_REL/REL_MISC 1 on grip, 2 on release.
+ * Abov A96T3X6 grip (SAR) sensor on the sides of the Galaxy A8 (2018). Runs
+ * its own firmware from internal flash and reports press/release on an
+ * interrupt, so no firmware blob is needed. Events are the vendor ones:
+ * EV_REL/REL_MISC 1 on grip, 2 on release.
  */
 
 #include <linux/delay.h>

@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Samsung S5K3P8SP 16 MP raw image sensor
- *
- * The front camera of the Galaxy A8 (2018): 4 lanes, RAW10, on CSIS0. The
- * register settings come from the Samsung kernel of the A8 (2018), set file
- * B (fimc-is-cis-3p8sp-setB.h). Both modes run the same PLL: 26 MHz in,
- * 1456 Mbit/s per lane, video timing pixel clock 559.62 MHz. The full size
- * mode has 5120 pixel clocks per line, the 2x2 binned mode 10240.
+ * Samsung S5K3P8SP 16 MP raw image sensor: the Galaxy A8 (2018) front camera,
+ * 4 lanes RAW10 on CSIS0. Register settings are the downstream
+ * fimc-is-cis-3p8sp-setB.h set file.
  */
 
 #include <linux/clk.h>

@@ -1,17 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * SK Hynix SR846 8 MP raw image sensor
- *
- * The second (8 MP) front camera of the Galaxy A8 (2018), on HSI2C3 and the
- * CSIS2 receiver: 4 lanes, RAW10, MIPI in VC/DT mode.  The register settings
- * come from the Samsung kernel of the A8 (2018), set file B
- * (fimc-is-cis-sr846-setB.h); the sensor is byte-for-byte register
- * compatible with the vendor CIS driver, including the two large register
- * regions (0x5000 and 0x2000) that the vendor writes as one I2C burst each.
- *
- * PLL: 26 MHz in, pre_pll_clk_div 2, pll_multiplier 0x53 -> 1079 MHz VOC,
- * vt_sys_clk_div 5, vt_pix_clk_div 3, x4 -> 287.7 MHz pixel clock,
- * 3800 pixel clocks per line, 2523 lines per frame -> 30 fps for both modes.
+ * SK Hynix SR846 8 MP raw image sensor: the Galaxy A8 (2018) second front
+ * camera, on HSI2C3 and the CSIS2 receiver, 4 lanes RAW10 in VC/DT mode.
+ * Register settings are the downstream fimc-is-cis-sr846-setB.h; both modes
+ * run the same PLL and give 30 fps.
  */
 
 #include <linux/clk.h>
@@ -80,9 +72,7 @@ static const char * const sr846_supply_names[] = {
 
 #define SR846_NUM_SUPPLIES	ARRAY_SIZE(sr846_supply_names)
 
-/* Register tables from the A8 (2018) kernel, set file B
- * (fimc-is-cis-sr846-setB.h).  The two large regions are written as one
- * I2C burst each, as the vendor helper does. */
+/* register tables from the downstream fimc-is-cis-sr846-setB.h */
 static const u16 sr846_block_5000[276] = {
 	0x120b, 0x120a, 0x1209, 0x1208, 0x1207, 0x1206, 0x1205, 0x1204,
 	0x93c2, 0x00c1, 0x24f3, 0x425e, 0x00c2, 0xc35e, 0x425f, 0x82a0,

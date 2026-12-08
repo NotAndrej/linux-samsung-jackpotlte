@@ -1,15 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Galaxy A8 (2018) SM-A530F: LEDs.
- *
- *  - the camera flash/torch is a Kinetic KTD2692 driven over its ExpressWire
- *    (single-wire) CTRL line on TOP pin gpg1-2. Mainline has a driver
- *    (drivers/leds/flash/leds-ktd2692.c); it registers a V4L2 flash LED
- *    ("white:flash") with a torch/brightness control.
- *
- *  - the RGB notification LED is inside the S2MU004 IF-PMIC and is enabled by
- *    just adding "samsung,rgb-led" to the MUIC node below (the MUIC driver
- *    then registers the leds-s2mu004-rgb MFD cell -> "s2mu004:rgb").
+ * Galaxy A8 (2018) LEDs. The camera flash/torch is a KTD2692 on its ExpressWire
+ * CTRL line (gpg1-2). The RGB notification LED is inside the S2MU004 IF-PMIC and
+ * is enabled by "samsung,rgb-led" on its MUIC node, which registers the LED MFD
+ * cell.
  */
 
 #include <dt-bindings/gpio/gpio.h>

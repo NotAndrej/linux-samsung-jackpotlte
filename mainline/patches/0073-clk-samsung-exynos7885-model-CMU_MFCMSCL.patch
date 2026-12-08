@@ -100,11 +100,10 @@ them (offsets from the downstream SFR table).
  };
  
  static const struct samsung_cmu_info top_cmu_info __initconst = {
-@@ -1023,6 +1058,58 @@
+@@ -1023,6 +1058,57 @@
  	.nr_clk_ids		= CLKS_NR_DISPAUD,
  };
  
-+/* ---- CMU_MFCMSCL --------------------------------------------------------- */
 +
 +/* Register Offset definitions for CMU_MFCMSCL (0x12cb0000) */
 +#define PLL_CON0_MUX_CLKCMU_MFCMSCL_MFC_USER	0x0100

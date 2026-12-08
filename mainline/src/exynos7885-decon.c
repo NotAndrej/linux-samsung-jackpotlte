@@ -1,29 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * KMS on the Exynos 7885/7904 display path left running by the bootloader.
- *
- * S-Boot sets up everything (DECON0 in video mode, DSIM, the panel) and scans
- * out its splash buffer through DPU DMA channel G0. This driver keeps that
- * configuration and only exposes it as KMS: one CRTC/plane/connector with
- * the bootloader's mode and pixel format. A page flip writes the
- * framebuffer's address into the G0 base address register; DECON latches it
- * with a shadow update at the next frame start, which also raises the
- * interrupt used for vblank events.
- *
- * Buffers are physically contiguous (GEM DMA): with the DPU SysMMU in bypass
- * the DMA reads physical addresses.
- *
- * With the DT variant set the plane advertises an Arm AFBC modifier so the
- * compositor allocates its scanout surface compressed, and a flip toggles
- * IDMA_IN_CON.IDMA_AFBC_EN. Only the GF/VGF IDMA channels have the AFBC
- * decoder; S-Boot leaves this window (WIN3) on G0, which does not, so the
- * variant is off until the scanout is moved to GF.
- *
- * A second DT knob, "samsung,scanout-format", picks the IDMA input format:
- * absent or 8888 keeps XRGB8888, 565 makes the plane RGB565 (half the scanout
- * read bandwidth). The DECON dither block only ever reduces bit depth (a
- * panel-side down-dither), so it cannot hide the banding of 5/6-bit content;
- * RGB565 runs without it.
+ * KMS over the DECON0/DSIM/panel setup S-Boot leaves running (splash scanned
+ * out through DPU DMA channel G0). Only the GF/VGF IDMA channels decode AFBC,
+ * and S-Boot leaves this window (WIN3) on G0, so the AFBC modifier stays off
+ * until the scanout is moved to GF.
  */
 
 #include <linux/aperture.h>
@@ -102,7 +82,6 @@ struct decon7885 {
 	/* the bootloader's buffer, black; shown while the CRTC is off */
 	phys_addr_t boot_fb;
 
-	/* AFBC scanout modifier from the DT, or DRM_FORMAT_MOD_LINEAR */
 	u64 afbc_modifier;
 
 	/*
@@ -326,11 +305,10 @@ static const u32 decon_formats_565[] = {
 };
 
 /*
- * The AFBC scanout variant comes from the DT ("samsung,afbc-variant"): absent
- * or 0 stays linear, 1..4 pick an Arm AFBC modifier. The IDMA has no register
- * describing the layout, so which variant it accepts has to be confirmed on
- * the panel; panfrost on the G71 (Bifrost v6) can produce all of these. This
- * only decodes on the GF/VGF channels, not the G0 this window uses.
+ * "samsung,afbc-variant": absent or 0 stays linear, 1..4 pick an Arm AFBC
+ * modifier. The IDMA has no register describing the layout, so which variant
+ * it accepts has to be confirmed on the panel; panfrost on the G71 can produce
+ * all of these.
  */
 static u64 decon_afbc_modifier(u32 variant)
 {
@@ -392,12 +370,12 @@ static void decon_init_mode(struct decon7885 *decon, u32 width, u32 height)
 }
 
 /*
- * UI animation on this SoC is limited by DRAM bandwidth, not by the GPU or CPU
- * clock: Samsung keeps a 1.352 GHz floor on the MIF domain while the 1080p
- * panel scans out and asks for 1.79-2.0 GHz at the top GPU OPPs. Mainline has
- * no MIF consumer at all, so the domain stays wherever S-Boot left it. This
- * pins it when the DT asks for it; the ACPM clock provider is only registered
- * after the fvp firmware loads from the rootfs, so retry for a minute.
+ * UI animation on this SoC is limited by DRAM bandwidth, not GPU or CPU clock:
+ * Samsung floors the MIF domain at 1.352 GHz while the 1080p panel scans out,
+ * and asks for 1.79-2.0 GHz at the top GPU OPPs. Mainline has no MIF consumer,
+ * so the domain stays wherever S-Boot left it; this pins it when the DT asks.
+ * The ACPM clock provider only appears once the fvp firmware is loaded from the
+ * rootfs, so retry for a minute.
  */
 static void decon_mif_floor(struct work_struct *work)
 {
@@ -485,7 +463,6 @@ static int decon_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
-	/* take the screen over from simplefb, then blank the old buffer */
 	ret = aperture_remove_conflicting_devices(fb_res.start,
 						  resource_size(&fb_res),
 						  decon_driver.name);
@@ -513,8 +490,8 @@ static int decon_probe(struct platform_device *pdev)
 	drm_connector_helper_add(&decon->connector, &decon_connector_helper_funcs);
 
 	/*
-	 * The plane exposes one format: RGB565 halves the scanout read
-	 * bandwidth, XRGB8888 is the bootloader's untouched default.
+	 * RGB565 halves the scanout read bandwidth; XRGB8888 is the bootloader's
+	 * untouched default.
 	 */
 	if (!of_property_read_u32(dev->of_node, "samsung,scanout-format",
 				  &scanout_format) && scanout_format == 565) {

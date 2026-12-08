@@ -1,6 +1,6 @@
-diff -ruN uni-a/board/Kconfig uni-b/board/Kconfig
+diff -ruN a/board/Kconfig b/board/Kconfig
 --- a/board/Kconfig	2026-12-04 13:34:41.000000000 +0100
-+++ b/board/Kconfig	2026-12-06 09:29:13.598439403 +0100
++++ b/board/Kconfig	2026-12-08 17:45:50.030361241 +0100
 @@ -515,4 +515,7 @@
  		hex "Ramdisk Entry Address"
  		default 0x40000000 if NOTHING_TETRIS
@@ -9,9 +9,9 @@ diff -ruN uni-a/board/Kconfig uni-b/board/Kconfig
 +	config RAMDISK_NO_COPY
 +		bool "Do not copy the ramdisk (the bootloader loaded it)"
  endmenu
-diff -ruN uni-a/configs/jackpotlte_defconfig uni-b/configs/jackpotlte_defconfig
+diff -ruN a/configs/jackpotlte_defconfig b/configs/jackpotlte_defconfig
 --- a/configs/jackpotlte_defconfig	2026-12-04 13:34:41.000000000 +0100
-+++ b/configs/jackpotlte_defconfig	2026-12-06 09:29:13.598233582 +0100
++++ b/configs/jackpotlte_defconfig	2026-12-08 17:45:50.030705342 +0100
 @@ -2,9 +2,10 @@
  CONFIG_EXYNOS_7885=y
  CONFIG_SAMSUNG_JACKPOTLTE=y
@@ -24,9 +24,9 @@ diff -ruN uni-a/configs/jackpotlte_defconfig uni-b/configs/jackpotlte_defconfig
  CONFIG_FRAMEBUFFER_HEIGHT=2200
  CONFIG_FRAMEBUFFER_STRIDE=4
 +CONFIG_LOGLEVEL=7
-diff -ruN uni-a/include/lib/simplefb.h uni-b/include/lib/simplefb.h
+diff -ruN a/include/lib/simplefb.h b/include/lib/simplefb.h
 --- a/include/lib/simplefb.h	2026-12-04 13:34:41.000000000 +0100
-+++ b/include/lib/simplefb.h	2026-12-06 09:29:13.597496798 +0100
++++ b/include/lib/simplefb.h	2026-12-08 17:45:50.030891950 +0100
 @@ -43,6 +43,12 @@
  
  int get_font_scale_factor(void);
@@ -40,9 +40,9 @@ diff -ruN uni-a/include/lib/simplefb.h uni-b/include/lib/simplefb.h
  typedef struct _font_params {
  	int width;
  	int height;
-diff -ruN uni-a/lib/simplefb/simplefb.c uni-b/lib/simplefb/simplefb.c
+diff -ruN a/lib/simplefb/simplefb.c b/lib/simplefb/simplefb.c
 --- a/lib/simplefb/simplefb.c	2026-12-04 13:34:41.000000000 +0100
-+++ b/lib/simplefb/simplefb.c	2026-12-06 09:29:13.597839391 +0100
++++ b/lib/simplefb/simplefb.c	2026-12-08 17:45:50.031098476 +0100
 @@ -172,6 +172,48 @@
  	last_y = current_y;
  }
@@ -92,9 +92,9 @@ diff -ruN uni-a/lib/simplefb/simplefb.c uni-b/lib/simplefb/simplefb.c
  static const color level_color[] = {
  	[KERN_EMERG]	= {255,   0,   0, 255},
  	[KERN_ALERT]	= {255, 165,   0, 255},
-diff -ruN uni-a/main/main.c uni-b/main/main.c
+diff -ruN a/main/main.c b/main/main.c
 --- a/main/main.c	2026-12-04 13:34:41.000000000 +0100
-+++ b/main/main.c	2026-12-06 09:29:13.598084851 +0100
++++ b/main/main.c	2026-12-08 17:45:50.063775297 +0100
 @@ -6,6 +6,7 @@
  #include <board.h>
  #include <drivers/framework.h>
@@ -126,12 +126,3 @@ diff -ruN uni-a/main/main.c uni-b/main/main.c
  }
  
  void main(void* dt, void* kernel, void* ramdisk)
-@@ -36,6 +36,8 @@
- 
- 	INITCALL(board_ops.ops.late_init);
- 
-+	simplefb_line("Loading Linux\n");
-+
- 	boot_kernel(dt, kernel, ramdisk);
- 
- 	// todo: reset the board?

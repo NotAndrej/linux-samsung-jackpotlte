@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * SCSC Maxwell (MX140) Wi-Fi/Bluetooth for the Galaxy A8 (2018).
- *
- * The WLBT block is the same one the SM-T510 (Exynos 7904) uses: the AP (R4)
- * and M4 mailboxes at 0x120c0000/0x120e0000 with the MBOX/ALIVE/WDOG
- * interrupts, a 4 MB MIF window in DRAM at 0xe9000000 that the firmware maps,
- * and the PMIC LDOs the radio needs. Values from the downstream A8 tree
+ * SCSC Maxwell (MX140) Wi-Fi/Bluetooth for the Galaxy A8 (2018): AP/M4
+ * mailboxes at 0x120c0000/0x120e0000 with the MBOX/ALIVE/WDOG interrupts and a
+ * 4 MB MIF window in DRAM at 0xe9000000. Values from the downstream A8 tree
  * (exynos7885.dtsi scsc_wifibt, exynos7885-rmem.dtsi wifibt_if).
  */
 

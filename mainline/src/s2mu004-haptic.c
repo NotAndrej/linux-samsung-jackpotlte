@@ -1,23 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Haptic motor (LRA) of the Samsung S2MU004 IF-PMIC, as on the Galaxy A8
- * (2018) SM-A530F (later hardware revisions; early revisions use a ZH915 on
- * i2c_6 instead -- see the board DTS).
- *
- * The S2MU004 exposes a haptic block on its own I2C slave (0x3a) with a
- * 0x00..0x19 register window: HAPTIC_MODE at 0x0e carries the enable and the
- * pulse mode, the sine/amplitude coefficients shape the drive and AMPCOEF1
- * (0x16) is the amplitude. The stock kernel drives the actuator with an
- * external PWM on TOP pin gpg0-1 (~205 Hz, 50% duty); the chip can also
- * generate the pulse train internally. This driver uses the external PWM when
- * the DT provides one ("pwms") and otherwise falls back to the chip's internal
- * mode, so it works with or without a mainline PWM controller node.
- *
- * It registers an input device with FF_RUMBLE (input force-feedback), the
- * standard interface: fftest / Plasma / Phosh drive it through evdev.
- *
- * Register meanings are from the downstream drivers/motor/s2mu004_haptic.c and
- * include/linux/s2mu004_haptic.h.
+ * Haptic motor (LRA) of the Samsung S2MU004 IF-PMIC (Galaxy A8 2018 later
+ * revisions; early ones use a ZH915 on i2c_6 -- see the board DTS). Driven from
+ * the external TOP PWM when the DT provides one, else by the chip's internal
+ * pulse generator. Register meanings from the downstream s2mu004_haptic.c.
  */
 
 #include <linux/delay.h>

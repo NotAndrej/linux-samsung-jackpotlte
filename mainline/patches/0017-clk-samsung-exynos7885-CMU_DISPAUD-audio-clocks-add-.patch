@@ -48,11 +48,10 @@ index 17c2a4fc1..741d39d54 100644
  
  /* ---- CMU_TOP ------------------------------------------------------------- */
  
-@@ -807,6 +808,158 @@ static const struct samsung_cmu_info fsys_cmu_info __initconst = {
+@@ -807,6 +808,157 @@ static const struct samsung_cmu_info fsys_cmu_info __initconst = {
  	.clk_name		= "dout_fsys_bus",
  };
  
-+/* ---- CMU_DISPAUD --------------------------------------------------------- */
 +
 +/*
 + * Register offsets for CMU_DISPAUD (0x14800000). Only the audio (ABOX) part is

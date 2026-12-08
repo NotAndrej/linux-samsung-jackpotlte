@@ -1,23 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * RGB notification LED of the Samsung S2MU004 IF-PMIC, as found on the
- * Galaxy A8 (2018) SM-A530F.
- *
- * The S2MU004 has a 4-channel current-sink LED block sharing the charger/MUIC
- * I2C slave (0x3d). The board wires three of the sinks as an RGB indicator
- * (the stock "LED indicator" in the top bezel). Each channel has a 2-bit
- * enable/mode field in LED_EN and an 8-bit current register; there is also a
- * hardware ramp/blink per channel, but the standard multicolor class blinking
- * (software timer) drives it well enough at these currents.
- *
- * The register layout is from the downstream driver (leds-s2mu004-rgb.c) and
- * s2mu004-private.h. This is a small mainline-style driver: it registers a
- * single multicolor LED class device "s2mu004:rgb" with the multi_intensity
- * interface, so /sys/class/leds/s2mu004:rgb/{multi_intensity,brightness,
- * trigger} drive the indicator.
- *
- * The device is registered by the S2MU004 MUIC driver as an MFD cell; it
- * borrows that driver's regmap (the same I2C client).
+ * RGB notification LED of the Samsung S2MU004 IF-PMIC (Galaxy A8 2018). The
+ * 4-channel current-sink block shares the charger/MUIC I2C slave (0x3d); three
+ * channels are wired R/G/B. Registered as an MFD cell by the MUIC driver and
+ * borrows its regmap. Register layout from the downstream leds-s2mu004-rgb.c.
  */
 
 #include <linux/module.h>
@@ -49,11 +35,7 @@ struct s2mu004_rgb {
 	struct mc_subled subled_info[3];
 };
 
-/*
- * Program the three current registers and the channel enable fields from the
- * per-colour brightness the multicolor core just computed. A zero component
- * disables that channel.
- */
+/* a zero per-colour component disables that channel */
 static int s2mu004_rgb_apply(struct s2mu004_rgb *rgb,
 			     enum led_brightness brightness)
 {
@@ -98,10 +80,7 @@ static int s2mu004_rgb_probe(struct platform_device *pdev)
 	if (!rgb)
 		return -ENOMEM;
 
-	/*
-	 * The MUIC driver created the regmap on the parent I2C client; the LED
-	 * block lives in that same address space.
-	 */
+	/* the LED block lives in the MUIC's regmap (same I2C client) */
 	rgb->regmap = dev_get_regmap(pdev->dev.parent, NULL);
 	if (!rgb->regmap)
 		return dev_err_probe(&pdev->dev, -ENODEV,

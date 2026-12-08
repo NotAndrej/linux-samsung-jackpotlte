@@ -1,14 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Samsung Galaxy A8 (2018): the rear S5K2P6 on the CSIS1 receiver and the
- * front S5K3P8SP on the CSIS0 receiver.
- *
- * The rear sensor is on HSI2C1, its 26 MHz master clock is CIS_CLK0 on
- * gpc0-0, its supplies are the GPIO-switched RCAM LDOs. The front sensor is
- * on HSI2C0 at 0x10, its 26 MHz master clock is CIS_CLK1 on gpc0-1, its
- * reset is gpf3-0, and it is powered by the FCAM LDO enables plus the shared
- * 1.8 V I/O rail. The D-PHYs are part of the CSIS0/CSIS1 nodes in
- * exynos7885.dtsi.
+ * Galaxy A8 (2018) cameras: rear S5K2P6 on CSIS1 (HSI2C1, CIS_CLK0) and front
+ * S5K3P8SP on CSIS0 (HSI2C0, CIS_CLK1), plus the rear/front module autofocus
+ * and calibration EEPROMs on HSI2C2.
  */
 
 #include <dt-bindings/clock/exynos7885.h>
@@ -153,12 +147,9 @@
 	};
 };
 /*
- * Autofocus and calibration EEPROMs of the rear/front camera modules.
- * HSI2C2 is the camera module bus (gpc1-4/5): the AK7372 VCM of the rear
- * lens at 0x0c and the two calibration EEPROMs. Both EEPROMs are 16 KiB
- * (24c128): the rear module stores 10 KiB of calibration, the front one up
- * to 16 KiB. They are called out read-only; the calibration layout is the
- * vendor FIMC-IS one, but the raw bytes are readable through nvmem.
+ * Autofocus VCM and calibration EEPROMs on the camera module bus HSI2C2.
+ * Both EEPROMs are 16 KiB (24c128) and read-only; the calibration layout is
+ * the vendor FIMC-IS one, but the raw bytes are readable through nvmem.
  */
 &hsi2c_2 {
 	clock-frequency = <400000>;

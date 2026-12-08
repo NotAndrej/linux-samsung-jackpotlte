@@ -71,22 +71,13 @@ new file mode 100644
 index 000000000..198a3c703
 --- /dev/null
 +++ b/drivers/soc/samsung/exynos7885-pmu.c
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,94 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
-+ * Exynos 7885/7904 PMU: CPU power-down for cpuidle
-+ *
-+ * The EL3 monitor's PSCI CPU_SUSPEND saves the core's secure state and
-+ * executes WFI, but leaves the PMU alone: the core is only power gated when
-+ * its CLUSTERx_CPUy_CONFIGURATION local power request is cleared before
-+ * (downstream exynos-powermode cpu_disable()). The register must be set again
-+ * on wakeup, otherwise the next plain WFI powers the core down without its
-+ * context saved.
-+ *
-+ * S-Boot leaves the A73 and the second A53 cluster with automatic cluster
-+ * power down armed: once both cores sleep, the PMU cuts the cluster with its
-+ * L2, which nobody cleaned for a core-level PSCI request, and memory gets
-+ * corrupted. Keep every cluster powered (downstream cluster_enable()).
++ * Exynos 7885/7904 PMU: CPU power-down for cpuidle. PSCI CPU_SUSPEND leaves
++ * the PMU alone, so the core's CLUSTERx_CPUy local power request must be
++ * cleared before WFI and set again on wakeup; S-Boot's automatic cluster
++ * power-down (which corrupts memory on a core-level request) must be undone.
 + */
 +
 +#include <linux/array_size.h>

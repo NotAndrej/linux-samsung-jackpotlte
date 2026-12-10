@@ -647,13 +647,15 @@ new file mode 100644
 index 000000000..439f47c4b
 --- /dev/null
 +++ b/drivers/thermal/samsung/exynos7885_tmu.c
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,99 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * Exynos 7885/7904 TMU, read-only: the bootloader programs and starts it, this
-+ * driver only converts the codes with the vendor's one-point trim
-+ * (T = code - TRIMINFO[sensor] + 25 C); throttling is left to the thermal
-+ * framework.
++ * Exynos 7885/7904 TMU, read-only
++ *
++ * The bootloader programs and starts the TMU; this driver only converts the
++ * current temperature codes, with the one-point trimming of the Samsung
++ * driver: T = code - TRIMINFO[sensor] + 25 C. Thresholds, interrupts and
++ * throttling are left to the thermal framework (polled thermal zones).
 + */
 +
 +#include <linux/io.h>

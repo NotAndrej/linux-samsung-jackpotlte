@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Audio for the Galaxy A8 (2018). The ABOX DSP (same IP as the SM-T510) plays
- * through UAIF3 to the TFA9872 speaker amp and captures through UAIF0 from the
- * COD3035X codec block of the S2MPU08 on the SPEEDY bus. Register windows, IPC
- * offsets, clocks (CMU_DISPAUD) and IRQs match Samsung's 4.4 exynos7885.dtsi.
+ * Audio for the Samsung Galaxy A8 (2018).
+ *
+ * The ABOX DSP (same IP as the SM-T510) plays through UAIF3 to the TFA9872
+ * speaker amplifier on i2c_3 and captures through UAIF0 from the COD3035X
+ * codec block of the S2MPU08 on the SPEEDY bus. Register windows, IPC
+ * offsets, clocks (CMU_DISPAUD) and IRQs are the values Samsung's 4.4
+ * exynos7885.dtsi uses for this board.
  */
 
 / {

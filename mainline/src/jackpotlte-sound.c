@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Sound card of the Galaxy A8 (2018). Everything goes through the ABOX DSP:
- * RDMA0 playback and WDMA1 capture, with UAIF3 to the TFA9872 speaker amp and
- * UAIF0 to the COD3035X codec; the ABOX mixer routes are set from userspace.
+ * Sound card of the Samsung Galaxy A8 (2018), SM-A530F.
+ *
+ * Everything goes through the ABOX DSP. Front ends (the PCM devices): RDMA0
+ * playback (hw:0,0) and, when the codec is described, WDMA1 capture (hw:0,1).
+ * Back ends: UAIF3 to the TFA9872 speaker amplifier and UAIF0 to the COD3035X
+ * codec (headphones, built-in and headset microphones). ABOX is the I2S clock
+ * provider on both. The ABOX mixer routes (SPUS OUT0 -> SIFS1 -> UAIF SPK3
+ * for the speaker, UAIF0 -> NSRC0 -> WDMA1 for capture) are set from
+ * userspace with its ALSA controls.
  */
 #include <linux/module.h>
 #include <linux/of.h>

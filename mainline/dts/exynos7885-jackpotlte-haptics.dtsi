@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Galaxy A8 (2018) haptic. The LRA is driven by the S2MU004 haptic block at
- * i2c_0/0x3a from the external TOP PWM on gpg0-1 (~205 Hz, 50 %), which is what
- * Samsung uses, not the chip's internal generator. Early hardware revisions use
- * a ZH915 on i2c_6 instead, which mainline has no driver for.
+ * Galaxy A8 (2018) SM-A530F: haptic motor.
+ *
+ * The LRA is driven by the S2MU004 IF-PMIC haptic block on its own I2C slave
+ * 0x3a (i2c_0), with the pulse train either from the chip's internal
+ * generator or from the TOP PWM on gpg0-1. Later hardware revisions
+ * (eur_open_05..07, "motor,motor_type = 1 = IFPMIC") use this; early revisions
+ * (eur_open_03/04, type 2) put a ZH915 on i2c_6 @0x7f with a boost-enable on
+ * gpf3-4 instead, for which mainline has no driver.
+ *
+ * Samsung drives the actuator from the external TOP PWM (~205 Hz, 50 %), not
+ * the chip's internal generator, so the PWM has to be wired here.
  */
 #include <dt-bindings/clock/exynos7885.h>
 

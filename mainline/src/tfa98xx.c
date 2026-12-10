@@ -8,9 +8,10 @@
  * Copyright NXP Semiconductors
  * Copyright GOODIX
  *
- * The CoolFlux DSP is kept disabled and the TDM input is fed straight to the
- * amplifier, so the DSP's speaker protection (excursion and thermal model) is
- * not available.
+ * These amplifiers contain a CoolFlux DSP which needs a vendor-specific
+ * firmware container to run. This driver keeps the DSP disabled and feeds
+ * the TDM input straight to the amplifier, so the speaker protection
+ * (excursion and thermal modelling) provided by the DSP is not available.
  */
 
 #include <linux/bitfield.h>

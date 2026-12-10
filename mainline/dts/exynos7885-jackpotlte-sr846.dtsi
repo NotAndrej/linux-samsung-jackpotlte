@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Galaxy A8 (2018) second front camera: SK Hynix SR846 on HSI2C3, with its
- * 26 MHz master clock CIS_CLK2 on gpc0-2, into the CSIS2 receiver. HSI2C3,
- * CSIS2 and the CIS_CLK2 pin function are not in mainline exynos7885.dtsi, so
- * they are added here; the sensor is powered by cam_vtcore.
+ * Samsung Galaxy A8 (2018): the second (8 MP) front camera, an SK Hynix
+ * SR846 on HSI2C3 with its 26 MHz master clock CIS_CLK2 on gpc0-2 and the
+ * CSIS2 receiver.  mainline/exynos7885.dtsi (patches 0047/0048/0051) only
+ * carries HSI2C0-2 and CSIS0/1, so HSI2C3, CSIS2 and the CIS_CLK2 pin
+ * function are added here.  The FCAM2 "all LDOs" rail (gpp0-1) that powers
+ * the sensor is the cam_vtcore fixed regulator of the shared camera DT.
  */
 
 #include <dt-bindings/clock/exynos7885.h>

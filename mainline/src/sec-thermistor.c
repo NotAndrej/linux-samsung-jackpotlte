@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Samsung thermistors read through the Exynos ADC, using the vendor kernel's
- * adc/temperature lookup tables (tenths of a degree Celsius). The A8 (2018) AP
- * and Wi-Fi thermistors are ADC channels 0 and 6.
+ * Samsung thermistors read through the Exynos ADC
+ *
+ * The board describes the NTC with the adc/temperature lookup tables the
+ * vendor kernel used (same values, tenths of a degree Celsius). The AP and
+ * Wi-Fi thermistors of the Galaxy A8 (2018) are channels 0 and 6 of the
+ * Exynos 7885 ADC.
  */
 
 #include <linux/hwmon.h>

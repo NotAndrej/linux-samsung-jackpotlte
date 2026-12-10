@@ -119,12 +119,21 @@ new file mode 100644
 index 000000000..9c62fb4a4
 --- /dev/null
 +++ b/drivers/gpu/drm/tiny/exynos7885-decon.c
-@@ -0,0 +1,396 @@
+@@ -0,0 +1,405 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
-+ * KMS over the DECON0/DSIM/panel setup S-Boot leaves running (splash scanned
-+ * out through DPU DMA channel G0). Buffers are physically contiguous (GEM DMA):
-+ * with the DPU SysMMU in bypass the DMA reads physical addresses.
++ * KMS on the Exynos 7885/7904 display path left running by the bootloader.
++ *
++ * S-Boot sets up everything (DECON0 in video mode, DSIM, the panel) and scans
++ * out its splash buffer through DPU DMA channel G0. This driver keeps that
++ * configuration and only exposes it as KMS: one CRTC/plane/connector with
++ * the bootloader's mode and pixel format. A page flip writes the
++ * framebuffer's address into the G0 base address register; DECON latches it
++ * with a shadow update at the next frame start, which also raises the
++ * interrupt used for vblank events.
++ *
++ * Buffers are physically contiguous (GEM DMA): with the DPU SysMMU in bypass
++ * the DMA reads physical addresses.
 + */
 +
 +#include <linux/aperture.h>

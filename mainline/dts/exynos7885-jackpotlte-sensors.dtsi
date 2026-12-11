@@ -138,10 +138,10 @@
 			interrupt-parent = <&gpa1>;
 			interrupts = <2 IRQ_TYPE_EDGE_FALLING>;
 
-			ap-mcu-gpios = <&gpg1 6 GPIO_ACTIVE_HIGH>;
+			ap-mcu-gpios = <&gpg1 6 GPIO_ACTIVE_LOW>;
 			mcu-ap-gpios = <&gpa1 3 GPIO_ACTIVE_HIGH>;
-			mcu-reset-gpios = <&gpg3 5 GPIO_ACTIVE_HIGH>;
-			mcu-boot0-gpios = <&gpg1 3 GPIO_ACTIVE_HIGH>;
+			mcu-reset-gpios = <&gpg3 5 GPIO_ACTIVE_LOW>;
+			mcu-boot0-gpios = <&gpg1 3 GPIO_ACTIVE_LOW>;
 
 			pinctrl-names = "default";
 			pinctrl-0 = <&ssp_int &ssp_mcu_ap &ssp_ap_mcu

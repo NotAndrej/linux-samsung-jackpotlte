@@ -1,11 +1,4 @@
 #!/bin/sh
-# Add the out-of-tree apk repository, but only once it actually serves an
-# index, so pre-release images do not fail against an empty repo.
-REPO="https://notandrej.github.io/jackpotlte-apk/"
-if wget -q -O /dev/null "$REPO/aarch64/APKINDEX.tar.gz" 2>/dev/null; then
-	grep -qF "$REPO" /etc/apk/repositories 2>/dev/null || echo "$REPO" >> /etc/apk/repositories
-fi
-
 # systemd asks the /tmp tmpfs for usrquota, but this kernel is built without
 # CONFIG_TMPFS_QUOTA, so tmpfs rejects the option and tmp.mount fails. Ship
 # the unit without the quota option so /tmp mounts as tmpfs.

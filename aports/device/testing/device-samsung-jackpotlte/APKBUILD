@@ -15,7 +15,7 @@ source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	jackpotlte-audio.sh jackpotlte-audio.service 50-jackpotlte.conf kwinrc 70-s6sy761-power.rules
 	90-scsc-p2p-unmanaged.conf
 	jackpotlte-bluetooth.sh jackpotlte-bluetooth.service
-	pmos@local-6b13d0a3.rsa.pub device-samsung-jackpotlte.post-install
+	device-samsung-jackpotlte.post-install
 	kernel-cmdline-00-base.conf kernel-cmdline-20-plymouth.conf"
 install="$pkgname.post-install"
 subpackages="$pkgname-nonfree-firmware:nonfree_firmware"
@@ -59,8 +59,6 @@ package() {
 	mkdir -p "$pkgdir/usr/lib/systemd/user/default.target.wants"
 	ln -s ../jackpotlte-audio.service \
 		"$pkgdir/usr/lib/systemd/user/default.target.wants/jackpotlte-audio.service"
-	install -Dm644 "$startdir/pmos@local-6b13d0a3.rsa.pub" \
-		"$pkgdir/etc/apk/keys/pmos@local-6b13d0a3.rsa.pub"
 	mkdir -p "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
 	ln -s ../jackpotlte-tune.service \
 		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-tune.service"
@@ -95,8 +93,7 @@ ba29ca8cd24df9cc556c6f9d9dde5d4055c62fdd7b0417a4470436309dff28f657b2a1e55a3552a8
 290f7b598ede580270adeda7ef8837043de2090d8933139a0dcf70edea340b7c760a700a2ad276ed724da0b0f07e3aaa6706e8360f15651ae9b1fdf268f8b198  90-scsc-p2p-unmanaged.conf
 41093c71dfd43af2bef382e8b07d0735c26c4f90b7e5acc75c5b3e8742ef611c6d93aac2bae762d6a4acff8fef238b954327c7c05e7a1f2d984339d83627c38f  jackpotlte-bluetooth.sh
 58efae717c4de9d6206188bca685e153725c365447eb07cbd4efdbb9bfbdc8a74042ab7d2986bcce99f611e999e78f36cdfed8811def16803ce5c5cc1b454a49  jackpotlte-bluetooth.service
-32cc0091a02da2e5dd17c094dc154a8ead306f00c573b396bcfadd1d801381149db1f29206fd5de2e83b66214cec6430f5d1cd49d1035ba45a78c4484c2ec502  pmos@local-6b13d0a3.rsa.pub
-d0137b007fa4e56860dbd1848955a3c3715751dcf8fffb22b3357016e778996b89f776dc73c106bfc074cb658e4da82b731f882c6dc1afd4d5c5a67c250c8f8a  device-samsung-jackpotlte.post-install
+d75ab8929b2cfdb0a56d10e57f6c66906776c1aae5cc02823358630b9fd25ab55a26834529cda8dd53450298fe39169814041704290d0df9e253a525be86e959  device-samsung-jackpotlte.post-install
 a7402e56470e0fb4ebcc2dd2d7e0c5d30ac6bb9118abcc618e5cd5ca2bb2aa5e2f37d0f2d321ce9593eef70fcea4243f5214d639e9cbba7e032c22a82e09d755  kernel-cmdline-00-base.conf
 e3f2cec66d86ee83a6f5f6117dc7d4209b29ccb47ddc389f32de8e39aca1ac40d9a799f1bc37c3d34bfed7da837eff1f38839460f3e4a9c2f4b0d2858ccc6a82  kernel-cmdline-20-plymouth.conf
 "

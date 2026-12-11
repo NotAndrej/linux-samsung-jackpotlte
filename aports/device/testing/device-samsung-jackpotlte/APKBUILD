@@ -16,7 +16,8 @@ source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	90-scsc-p2p-unmanaged.conf
 	jackpotlte-bluetooth.sh jackpotlte-bluetooth.service
 	device-samsung-jackpotlte.post-install
-	kernel-cmdline-00-base.conf kernel-cmdline-20-plymouth.conf"
+	kernel-cmdline-00-base.conf kernel-cmdline-20-plymouth.conf
+	plasma-mobile-vtnr.conf"
 install="$pkgname.post-install"
 subpackages="$pkgname-nonfree-firmware:nonfree_firmware"
 
@@ -71,6 +72,9 @@ package() {
 		"$pkgdir/etc/kernel-cmdline.d/00-base.conf"
 	install -Dm644 "$startdir/kernel-cmdline-20-plymouth.conf" \
 		"$pkgdir/etc/kernel-cmdline.d/20-plymouth.conf"
+	# plasma-mobile.service sets XDG_VTNR=tty1; pam_systemd wants a number.
+	install -Dm644 "$startdir/plasma-mobile-vtnr.conf" \
+		"$pkgdir/etc/systemd/system/plasma-mobile.service.d/10-vtnr.conf"
 }
 
 nonfree_firmware() {
@@ -89,11 +93,12 @@ f630efcdde12eb6bf0dd51bc9f3050314f09f2de5226b8428c2ed56d7f6b4c640a572d09818e13c4
 49ccfc99a47492e288029b3f80a87e31cfd19e45a991d6119c68287902b2847dbb4ea138ec0704a4fc8659ee8f9b38b20225d9c4a3b246a5d1857ccea0ed00a4  jackpotlte-audio.service
 e941622a0495ad640e93bcc02cde7b29a481235cf0a38f3c4c2782d586a97744466d15035de109981ede1e0eacf5c63de65dcd62824f2c1304de0bf8d7d2e465  50-jackpotlte.conf
 fb78c6f23280247f67ca66a7300d8dca1536beffb49a4946449be823292045dda05a4cdcfec7b34243756500914cf0c85c6f31cfee55284e6ca17f18d14dd8f7  kwinrc
-ba29ca8cd24df9cc556c6f9d9dde5d4055c62fdd7b0417a4470436309dff28f657b2a1e55a3552a8fd3f6b652380fe821011a1c81acf00d8bf3ee6ce8649fbba  70-s6sy761-power.rules
+19a5a5704364712794b1cabbe507d3f00175f82825c4bee1e256f813aba0cd55d8a383a5f39935c9cd607ed1b3d0206c455b7ba3a67c3d380c9813bfeba7622b  70-s6sy761-power.rules
 290f7b598ede580270adeda7ef8837043de2090d8933139a0dcf70edea340b7c760a700a2ad276ed724da0b0f07e3aaa6706e8360f15651ae9b1fdf268f8b198  90-scsc-p2p-unmanaged.conf
 41093c71dfd43af2bef382e8b07d0735c26c4f90b7e5acc75c5b3e8742ef611c6d93aac2bae762d6a4acff8fef238b954327c7c05e7a1f2d984339d83627c38f  jackpotlte-bluetooth.sh
 58efae717c4de9d6206188bca685e153725c365447eb07cbd4efdbb9bfbdc8a74042ab7d2986bcce99f611e999e78f36cdfed8811def16803ce5c5cc1b454a49  jackpotlte-bluetooth.service
 d75ab8929b2cfdb0a56d10e57f6c66906776c1aae5cc02823358630b9fd25ab55a26834529cda8dd53450298fe39169814041704290d0df9e253a525be86e959  device-samsung-jackpotlte.post-install
 a7402e56470e0fb4ebcc2dd2d7e0c5d30ac6bb9118abcc618e5cd5ca2bb2aa5e2f37d0f2d321ce9593eef70fcea4243f5214d639e9cbba7e032c22a82e09d755  kernel-cmdline-00-base.conf
 e3f2cec66d86ee83a6f5f6117dc7d4209b29ccb47ddc389f32de8e39aca1ac40d9a799f1bc37c3d34bfed7da837eff1f38839460f3e4a9c2f4b0d2858ccc6a82  kernel-cmdline-20-plymouth.conf
+d7e04973a60b1dafa42f29c788697f5504c63eef1f33116719c4f0d368d943da34490668d997c83019352cc46f0a195b1b162b22fc85863e7ae3ea118935ff3d  plasma-mobile-vtnr.conf
 "

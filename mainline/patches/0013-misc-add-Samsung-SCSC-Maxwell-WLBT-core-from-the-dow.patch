@@ -5724,7 +5724,7 @@ index 000000000..513a6d77d
 +			mxlog_phase5_message_handler(message, length,
 +						     level, data);
 +		else
-+			SCSC_TAG_ERR(MX_FW,
++			SCSC_TAG_INFO(MX_FW,
 +				     "Missing LogStrings...dropping incoming PHASE5 message !\n");
 +		break;
 +	default:

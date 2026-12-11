@@ -15,9 +15,9 @@
 		ranges;
 		/* S-Boot chainloads the wrapper, which boots its embedded DTB
 		 * and replaces the boot.img cmdline, so these boot args are
-		 * the fallback: Plymouth splash instead of kernel logs on the
-		 * 1080p panel. */
-		bootargs = "console=tty0 loglevel=7 splash plymouth.ignore-serial-consoles plymouth.prefer-fbcon vt.global_cursor_default=0 clk_ignore_unused";
+		 * the fallback console. plymouth stays off: splash hangs the
+		 * initramfs rootfs mount. */
+		bootargs = "console=tty0 loglevel=7 plymouth.enable=0 vt.global_cursor_default=0 clk_ignore_unused";
 
 		framebuffer@ec000000 {
 			compatible = "simple-framebuffer";

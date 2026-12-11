@@ -127,22 +127,17 @@ CONFIG_INPUT_EVDEV=y
 CONFIG_INPUT_KEYBOARD=y
 CONFIG_KEYBOARD_GPIO=y
 
-# Debug channel: ramoops shared with the downstream kernel
 CONFIG_MISC_FILESYSTEMS=y
-CONFIG_PSTORE=y
-CONFIG_PSTORE_RAM=y
-CONFIG_PSTORE_CONSOLE=y
 
 # A soft lockup panics, and a panic restarts the tablet after 10 s (the
 # command line of make-boot.sh says the same; PANIC=0 there keeps it on
-# screen for bring-up); ramoops keeps its log for /var/lib/systemd/pstore.
+# screen for bring-up)
 # A task blocked for 2 minutes (a slow USB disk or SD card, a network share)
 # is only reported
 CONFIG_PANIC_TIMEOUT=10
 CONFIG_SOFTLOCKUP_DETECTOR=y
 CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=1
 CONFIG_DETECT_HUNG_TASK=y
-CONFIG_DEBUG_KERNEL=y
 CONFIG_DEBUG_FS=y
 
 # USB gadget (phase 1): dwc3 + Exynos USB DRD PHY, RNDIS + ACM via configfs;
@@ -166,8 +161,6 @@ CONFIG_NETDEVICES=y
 # Debug: /dev/mem for register dumps (busybox devmem in the bring-up init,
 # tools/acpm-probe.py, tools/dsi-cmd.py): device registers and the APM SRAM
 # only, not system RAM
-CONFIG_DEVMEM=y
-CONFIG_STRICT_DEVMEM=y
 
 # Ubuntu userspace (systemd 259: cgroup v2 only)
 CONFIG_CGROUPS=y
@@ -339,9 +332,6 @@ CONFIG_CMA_SIZE_MBYTES=256
 # Suspend: s2idle first (PSCI 0.1 from DT has no SYSTEM_SUSPEND);
 # /sys/power/pm_test steps through freezer, devices, platform, processors, core
 CONFIG_SUSPEND=y
-CONFIG_PM_DEBUG=y
-CONFIG_PM_SLEEP_DEBUG=y
-CONFIG_PM_ADVANCED_DEBUG=y
 
 # Networking for VPN clients (Happ/Xray TUN mode, WireGuard, NetworkManager);
 # iptables goes through nftables (iptables-nft), no legacy tables
@@ -569,8 +559,6 @@ CONFIG_IP_VS_PROTO_TCP=y
 CONFIG_IP_VS_PROTO_UDP=y
 CONFIG_IP_VS_RR=m
 # debug
-CONFIG_DYNAMIC_DEBUG=y
-CONFIG_DYNAMIC_FTRACE=y
 # filesystems
 CONFIG_BTRFS_FS=m
 CONFIG_EXFAT_FS=y
@@ -660,8 +648,6 @@ CONFIG_SWAP=y
 CONFIG_MD=y			# BLK_DEV_DM and the dm targets live under it
 CONFIG_NET_SCHED=y		# NET_CLS_CGROUP
 CONFIG_PERF_EVENTS=y		# CGROUP_PERF
-CONFIG_FTRACE=y
-CONFIG_FUNCTION_TRACER=y	# DYNAMIC_FTRACE
 CONFIG_LEDS_TRIGGERS=y		# LEDS_TRIGGER_PATTERN/TIMER
 CONFIG_FW_LOADER_COMPRESS=y	# FW_LOADER_COMPRESS_ZSTD
 CONFIG_NETFILTER_XTABLES_LEGACY=y	# prerequisite of the legacy iptables toggles

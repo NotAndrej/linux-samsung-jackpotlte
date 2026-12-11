@@ -524,9 +524,7 @@ static int s6sy761_suspend(struct device *dev)
 {
 	struct s6sy761_data *sdata = dev_get_drvdata(dev);
 
-	/* jackpotlte: after a rail power cycle the controller does not come
-	 * back (resume only wrote SENSE_ON). Keep it powered, gate the IRQ. */
-	disable_irq(sdata->client->irq);
+	s6sy761_power_off(sdata);
 
 	return 0;
 }
@@ -534,10 +532,24 @@ static int s6sy761_suspend(struct device *dev)
 static int s6sy761_resume(struct device *dev)
 {
 	struct s6sy761_data *sdata = dev_get_drvdata(dev);
+	unsigned int max_x, max_y;
+	int err;
+
+	/* jackpotlte: the controller does not resume on its own (it stops
+	 * asserting its IRQ), so re-init the way a re-probe does instead of
+	 * just writing SENSE_ON. */
+	err = s6sy761_hw_init(sdata, &max_x, &max_y);
+	if (err)
+		return err;
 
 	enable_irq(sdata->client->irq);
 
-	return 0;
+	guard(mutex)(&sdata->input->mutex);
+
+	if (input_device_enabled(sdata->input))
+		err = i2c_smbus_write_byte(sdata->client, S6SY761_SENSE_ON);
+
+	return err;
 }
 
 static const struct dev_pm_ops s6sy761_pm_ops = {

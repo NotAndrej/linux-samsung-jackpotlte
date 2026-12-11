@@ -1,0 +1,12 @@
+#!/usr/sbin/nft -f
+# Waydroid veth: the default-drop input/forward chains would otherwise eat its
+# DHCP and its NAT'd traffic (Android ends up with only a link-local address).
+table inet filter {
+	chain input {
+		iifname "waydroid0" accept comment "accept DHCP/DNS from the Waydroid container"
+	}
+	chain forward {
+		iifname "waydroid0" accept comment "accept outbound traffic from the Waydroid container"
+		oifname "waydroid0" accept comment "accept inbound traffic to the Waydroid container"
+	}
+}

@@ -8,7 +8,7 @@ url="https://github.com/NotAndrej/linux-samsung-jackpotlte"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck pmb:kconfigcheck-community"
-depends="postmarketos-base linux-samsung-jackpotlte mkbootimg dbus alsa-utils pulseaudio-utils waydroid"
+depends="postmarketos-base linux-samsung-jackpotlte mkbootimg dbus alsa-utils pulseaudio-utils xwayland"
 makedepends="devicepkg-dev"
 source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	jackpotlte-led.sh jackpotlte-led.service

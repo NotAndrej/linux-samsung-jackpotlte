@@ -85,6 +85,13 @@ run build --force device-samsung-jackpotlte
 run build --force firmware-samsung-jackpotlte
 run install --android-recovery-zip --recovery-install-partition USERDATA \
 	--password "$PASSWORD"
+
+# The kernel package cannot embed the initramfs (mkinitfs makes it later) and
+# uniLoader's CONFIG_RAMDISK_NO_COPY path does not work here, so embed it now.
+_zip=$(find "$WORK" -name 'pmos-samsung-jackpotlte.zip' -print -quit)
+[ -n "$_zip" ] || { echo "$0: no recovery zip to embed" >&2; exit 1; }
+sh "$T/scripts/embed-initramfs.sh" "$_zip"
+
 run export
 
 echo "recovery zip:"

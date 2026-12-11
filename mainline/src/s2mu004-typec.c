@@ -32,6 +32,7 @@
 #include <linux/mutex.h>
 #include <linux/of.h>
 #include <linux/property.h>
+#include <linux/workqueue.h>
 #include <linux/regmap.h>
 #include <linux/regulator/consumer.h>
 #include <linux/regulator/driver.h>
@@ -368,6 +369,7 @@ struct s2mu004_cc {
 	enum usb_role role;
 	u8 last_mon2;
 
+	struct delayed_work poll_work;
 	struct dentry *debugfs;
 };
 
@@ -515,6 +517,16 @@ static irqreturn_t s2mu004_cc_irq(int irq, void *data)
 	return IRQ_HANDLED;
 }
 
+static void s2mu004_cc_poll(struct work_struct *work)
+{
+	struct s2mu004_cc *cc =
+		container_of(work, struct s2mu004_cc, poll_work.work);
+
+	/* The MUIC IRQ stops firing after boot, so poll the attach state. */
+	s2mu004_cc_update(cc);
+	schedule_delayed_work(&cc->poll_work, msecs_to_jiffies(2000));
+}
+
 static int s2mu004_cc_hw_init(struct s2mu004_cc *cc)
 {
 	u8 mask[S2MU004_CC_NUM_INT] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
@@ -598,6 +610,9 @@ static int s2mu004_cc_probe(struct i2c_client *client)
 	cc->debugfs = debugfs_create_dir("s2mu004-cc", NULL);
 	debugfs_create_file("regs", 0400, cc->debugfs, cc, &s2mu004_cc_regs_fops);
 
+	INIT_DELAYED_WORK(&cc->poll_work, s2mu004_cc_poll);
+	schedule_delayed_work(&cc->poll_work, msecs_to_jiffies(2000));
+
 	/* a cable already in place raised its interrupt before we were here */
 	s2mu004_cc_update(cc);
 
@@ -618,6 +633,7 @@ static void s2mu004_cc_remove(struct i2c_client *client)
 {
 	struct s2mu004_cc *cc = i2c_get_clientdata(client);
 
+	cancel_delayed_work_sync(&cc->poll_work);
 	debugfs_remove_recursive(cc->debugfs);
 	s2mu004_cc_set_vbus(cc, false);
 	usb_role_switch_set_role(cc->role_sw, USB_ROLE_NONE);

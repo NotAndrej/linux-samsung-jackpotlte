@@ -688,7 +688,8 @@ static int s5k2p6_power_on(struct device *dev)
 	if (ret)
 		return ret;
 
-	usleep_range(1000, 2000);
+	/* The 2.8 V analog rail needs ~7 ms to settle before the reset */
+	usleep_range(10000, 11000);
 
 	ret = clk_prepare_enable(s5k2p6->mclk);
 	if (ret) {

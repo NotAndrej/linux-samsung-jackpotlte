@@ -356,12 +356,6 @@ static struct i2c_driver s2mu004_muic_driver = {
 #define S2MU004_CC_INT_DETACH		BIT(4)
 #define S2MU004_CC_INT_CC12		BIT(6)
 #define S2MU004_CC_NUM_INT		7
-/*
- * The CC block starts as DRP and keeps toggling Rp/Rd until it settles, so a
- * single PLUG_MON2 sample is noise: the role, the OTG boost and the port mode
- * must only move once the same answer has been seen this many polls (2 s each).
- */
-#define S2MU004_CC_STABLE_POLLS		3
 
 struct s2mu004_cc {
 	struct device *dev;
@@ -374,9 +368,6 @@ struct s2mu004_cc {
 
 	enum usb_role role;
 	u8 last_mon2;
-
-	enum usb_role cand_role;
-	unsigned int cand_count;
 
 	struct delayed_work poll_work;
 	struct dentry *debugfs;
@@ -451,7 +442,6 @@ static void s2mu004_cc_update(struct s2mu004_cc *cc)
 {
 	u8 status[S2MU004_CC_NUM_INT];
 	enum usb_role role;
-	u8 mode;
 	int mon2, ret;
 
 	mutex_lock(&cc->lock);
@@ -493,20 +483,6 @@ static void s2mu004_cc_update(struct s2mu004_cc *cc)
 		cc->last_mon2 = mon2;
 	}
 
-	if (role == cc->cand_role) {
-		cc->cand_count++;
-	} else {
-		cc->cand_role = role;
-		cc->cand_count = 1;
-	}
-
-	/* apply an attach at once; requiring a settle would delay charging */
-	if (cc->role != USB_ROLE_NONE &&
-	    cc->cand_count < S2MU004_CC_STABLE_POLLS) {
-		mutex_unlock(&cc->lock);
-		return;
-	}
-
 	if (role == cc->role) {
 		mutex_unlock(&cc->lock);
 		return;
@@ -529,17 +505,6 @@ static void s2mu004_cc_update(struct s2mu004_cc *cc)
 
 	if (role == USB_ROLE_HOST)
 		s2mu004_cc_set_vbus(cc, true);
-
-	/* pin the port to the settled role so the DRP toggle stops */
-	if (role == USB_ROLE_HOST)
-		mode = S2MU004_CC_PORT_DFP;
-	else if (role == USB_ROLE_DEVICE)
-		mode = S2MU004_CC_PORT_UFP;
-	else
-		mode = S2MU004_CC_PORT_DRP;
-
-	s2mu004_cc_update_bits(cc, S2MU004_CC_PLUG_CTRL_PORT,
-			       S2MU004_CC_PORT_MODE_MASK, mode);
 
 	cc->role = role;
 	mutex_unlock(&cc->lock);
@@ -606,7 +571,6 @@ static int s2mu004_cc_probe(struct i2c_client *client)
 	cc->dev = dev;
 	cc->client = client;
 	cc->role = USB_ROLE_NONE;
-	cc->cand_role = USB_ROLE_NONE;
 	cc->last_mon2 = 0xff;
 	mutex_init(&cc->lock);
 	i2c_set_clientdata(client, cc);

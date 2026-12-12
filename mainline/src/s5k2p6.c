@@ -176,7 +176,7 @@ static const struct cci_reg_sequence s5k2p6_4608x3456_regs[] = {
 	{ CCI_REG16(0x3056), 0x0100 },
 	{ CCI_REG16(0x602a), 0x1bb0 },
 	{ CCI_REG16(0x6f12), 0x0000 },
-	{ CCI_REG16(0x0b0e), 0x0100 },
+	{ CCI_REG16(0x0b0e), 0x0000 },
 	{ CCI_REG16(0x30d8), 0x0100 },
 	{ CCI_REG16(0x31b0), 0x0008 },
 	{ CCI_REG16(0x0340), 0x0e1a },	/* frame length: 3610 lines */
@@ -215,7 +215,7 @@ static const struct cci_reg_sequence s5k2p6_2304x1728_regs[] = {
 	{ CCI_REG16(0x3056), 0x0100 },
 	{ CCI_REG16(0x602a), 0x1bb0 },
 	{ CCI_REG16(0x6f12), 0x0000 },
-	{ CCI_REG16(0x0b0e), 0x0100 },
+	{ CCI_REG16(0x0b0e), 0x0000 },
 	{ CCI_REG16(0x30d8), 0x0100 },
 	{ CCI_REG16(0x31b0), 0x0004 },
 	{ CCI_REG16(0x0340), 0x0e1a },

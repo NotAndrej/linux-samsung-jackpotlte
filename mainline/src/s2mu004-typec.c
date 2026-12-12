@@ -447,6 +447,7 @@ static void s2mu004_cc_update(struct s2mu004_cc *cc)
 {
 	u8 status[S2MU004_CC_NUM_INT];
 	enum usb_role role;
+	u8 mode;
 	int mon2, ret;
 
 	mutex_lock(&cc->lock);
@@ -528,6 +529,17 @@ static void s2mu004_cc_update(struct s2mu004_cc *cc)
 	if (role == USB_ROLE_HOST)
 		s2mu004_cc_set_vbus(cc, true);
 
+	/* pin the port to the settled role, as the vendor's attach does */
+	if (role == USB_ROLE_HOST)
+		mode = S2MU004_CC_PORT_DFP;
+	else if (role == USB_ROLE_DEVICE)
+		mode = S2MU004_CC_PORT_UFP;
+	else
+		mode = S2MU004_CC_PORT_DRP;
+
+	s2mu004_cc_update_bits(cc, S2MU004_CC_PLUG_CTRL_PORT,
+			       S2MU004_CC_PORT_MODE_MASK, mode);
+
 	cc->role = role;
 	mutex_unlock(&cc->lock);
 }
@@ -565,10 +577,6 @@ static int s2mu004_cc_hw_init(struct s2mu004_cc *cc)
 			       S2MU004_CC_THRESHOLD_2057MV) ?:
 	      s2mu004_cc_write(cc, S2MU004_CC_PLUG_RPRD, 0x00) ?:
 	      s2mu004_cc_write(cc, S2MU004_CC_PLUG_CC12, 0x00) ?:
-	      /* DRP with Rp 1.8 A, so a device and a host both attach */
-	      s2mu004_cc_update_bits(cc, S2MU004_CC_PLUG_CTRL_PORT,
-				     S2MU004_CC_PORT_MODE_MASK | S2MU004_CC_PORT_RP_MASK,
-				     S2MU004_CC_PORT_DRP | S2MU004_CC_PORT_RP180) ?:
 	      /* leave the firmware's low-power mode */
 	      s2mu004_cc_update_bits(cc, S2MU004_CC_PD_CTRL, S2MU004_CC_LPM_EN, 0) ?:
 	      i2c_smbus_write_i2c_block_data(cc->client, S2MU004_CC_INT_MASK0,

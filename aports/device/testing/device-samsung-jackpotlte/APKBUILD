@@ -8,7 +8,7 @@ url="https://github.com/NotAndrej/linux-samsung-jackpotlte"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck pmb:kconfigcheck-community"
-depends="postmarketos-base linux-samsung-jackpotlte mkbootimg dbus alsa-utils pulseaudio-utils xwayland"
+depends="postmarketos-base linux-samsung-jackpotlte mkbootimg dbus alsa-utils pulseaudio-utils xwayland mesa-vulkan-panfrost vulkan-loader"
 makedepends="devicepkg-dev"
 source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	jackpotlte-led.sh jackpotlte-led.service
@@ -18,7 +18,8 @@ source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	device-samsung-jackpotlte.post-install
 	kernel-cmdline-00-base.conf kernel-cmdline-20-plymouth.conf
 	plasma-mobile-vtnr.conf waydroid-container-delegate.conf
-	gsk-cairo.conf flatpak-gsk-cairo.override 60_waydroid.nft waydroid-density.conf"
+	gsk-cairo.conf flatpak-gsk-cairo.override 60_waydroid.nft waydroid-density.conf
+	vulkan-panvk.conf"
 install="$pkgname.post-install"
 subpackages="$pkgname-nonfree-firmware:nonfree_firmware"
 
@@ -90,6 +91,9 @@ package() {
 	# Waydroid derives ro.sf.lcd_density from GRID_UNIT_PX on a mainline host
 	install -Dm644 "$startdir/waydroid-density.conf" \
 		"$pkgdir/etc/environment.d/50-waydroid-density.conf"
+	# Mali-G71 has Vulkan 1.3, but Mesa only enables panvk on v6 with this opt-in
+	install -Dm644 "$startdir/vulkan-panvk.conf" \
+		"$pkgdir/etc/environment.d/50-vulkan-panvk.conf"
 }
 
 nonfree_firmware() {
@@ -118,7 +122,8 @@ e3f2cec66d86ee83a6f5f6117dc7d4209b29ccb47ddc389f32de8e39aca1ac40d9a799f1bc37c3d3
 d7e04973a60b1dafa42f29c788697f5504c63eef1f33116719c4f0d368d943da34490668d997c83019352cc46f0a195b1b162b22fc85863e7ae3ea118935ff3d  plasma-mobile-vtnr.conf
 2f7b8ebcee419fd85d7ba88fe6e1cb9dd48b1c591a65fc3f2037fc63fc9b0a22bd9246a5a91f3c8a569ef9827fc6d6ab82f2d4ac3f48e6045df31b76d86f02e6  waydroid-container-delegate.conf
 8284d334d479a6c84baf7191c211c7b3b137662159b0e39f13b8232e81829ab55e90363524a5f793825b392374dc9da4ffdc04ef18d71d37471e52698961d33c  gsk-cairo.conf
-4173e2658200aa132166b97c981104619878c12e73c34e850aa9a797e27508b4cd360ecdeb04f0762e51f94d55e4792afa9470835fed80303f406f70ebe7436e  flatpak-gsk-cairo.override
+d870365b73251fa4c96523f94c3188137c5841fe5fc471117f0b42642ef6308f605035a8eda82080ece981dc13f9273b0ebc3e9c2d66da76a98f758bcb071276  flatpak-gsk-cairo.override
 7790710dddfc8633ffc788c1d41bd9f4059e769c95ce7d56833da28f649be1dcca88bb704b55ca4b052cb3412164751ad4588ce8dad690bd77763353a57e6f16  60_waydroid.nft
 1a907f75361728fdea5a56b96a505d2e00d8bd7628a23baba9700421a361b1210b3581763d6ef4c2766e7b77b5a2c169f4fe5fcae0ce31b3d78ed4d83bb93e66  waydroid-density.conf
+236895b1f6c74a0cc6e6ad32b253ab0505081a7c498e6678e5661911fc4e5eb49c92eb55ea01e660ea619a4faae7e1732af3ad0dbe2c095a680540f6ccc3670e  vulkan-panvk.conf
 "

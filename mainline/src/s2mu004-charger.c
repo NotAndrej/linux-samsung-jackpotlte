@@ -97,6 +97,8 @@ extern unsigned int s2mu004_pd_input_ma;
 #define S2MU004_CHG_DCP_CHARGE_MA	2300
 #define S2MU004_CHG_USB_INPUT_MA	500
 #define S2MU004_CHG_USB_CHARGE_MA	500
+/* the phone takes 18 W; at 9 V that is 2 A, so never draw more from PD */
+#define S2MU004_CHG_PD_INPUT_MA		2000
 
 #define S2MU004_CHG_POLL_MS		5000
 
@@ -291,7 +293,8 @@ static int s2mu004_chg_set_limits(struct s2mu004_chg *chg)
 
 	/* a closed PD contract knows the current better than BC1.2 does */
 	if (s2mu004_pd_input_ma) {
-		input_ma = s2mu004_pd_input_ma > 2500 ? 2500 : s2mu004_pd_input_ma;
+		input_ma = s2mu004_pd_input_ma > S2MU004_CHG_PD_INPUT_MA ?
+			   S2MU004_CHG_PD_INPUT_MA : s2mu004_pd_input_ma;
 		charge_ma = input_ma;
 	}
 

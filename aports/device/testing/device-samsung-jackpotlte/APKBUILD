@@ -19,7 +19,8 @@ source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	kernel-cmdline-00-base.conf kernel-cmdline-20-plymouth.conf
 	plasma-mobile-vtnr.conf waydroid-container-delegate.conf
 	gsk-cairo.conf flatpak-gsk-cairo.override 60_waydroid.nft waydroid-density.conf
-	vulkan-panvk.conf jackpotlte-sensorhub.sh jackpotlte-sensorhub.service"
+	vulkan-panvk.conf jackpotlte-sensorhub.sh jackpotlte-sensorhub.service
+	jackpotlte-touch.sh jackpotlte-touch.service"
 install="$pkgname.post-install"
 subpackages="$pkgname-nonfree-firmware:nonfree_firmware"
 
@@ -71,6 +72,8 @@ package() {
 		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-bluetooth.service"
 	ln -s ../jackpotlte-sensorhub.service \
 		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-sensorhub.service"
+	ln -s ../jackpotlte-touch.service \
+		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-touch.service"
 	# boot.img cmdline: no splash (hangs the initramfs rootfs mount), no quiet.
 	install -Dm644 "$startdir/kernel-cmdline-00-base.conf" \
 		"$pkgdir/etc/kernel-cmdline.d/00-base.conf"
@@ -101,6 +104,11 @@ package() {
 		"$pkgdir/usr/libexec/jackpotlte-sensorhub"
 	install -Dm644 "$startdir/jackpotlte-sensorhub.service" \
 		"$pkgdir/usr/lib/systemd/system/jackpotlte-sensorhub.service"
+	# the touch controller is flaky at power-on; re-probe it once per boot
+	install -Dm755 "$startdir/jackpotlte-touch.sh" \
+		"$pkgdir/usr/libexec/jackpotlte-touch"
+	install -Dm644 "$startdir/jackpotlte-touch.service" \
+		"$pkgdir/usr/lib/systemd/system/jackpotlte-touch.service"
 }
 
 nonfree_firmware() {
@@ -135,4 +143,6 @@ d870365b73251fa4c96523f94c3188137c5841fe5fc471117f0b42642ef6308f605035a8eda82080
 236895b1f6c74a0cc6e6ad32b253ab0505081a7c498e6678e5661911fc4e5eb49c92eb55ea01e660ea619a4faae7e1732af3ad0dbe2c095a680540f6ccc3670e  vulkan-panvk.conf
 28f23db8a5568594ba3185d9278c71ef96db828fc981fc9ed67d2432abc8ed85d7f638d6e27429ce2eacbfe3f8d3dc45d1b8a8bbec46920eb58595b1582f7902  jackpotlte-sensorhub.sh
 7942646f4292388837aad9992c1691ffcae6523e6ff74e50b1cb912617cc61f28934585d8fb2611490ccf1241729862c7fa7c6ee35484b90e21ae5ec1a37873d  jackpotlte-sensorhub.service
+e6940174cb14def19b4294ee166ce8f6832b3ac0cc270c4abdf2fa6adf96889822d160ae45b816ae385cd2170c08b92efc6c3b63ae8c2f92a3305f6339774763  jackpotlte-touch.sh
+8923f1e4909002296c0a89b5cf4584fe49809e6456471ddeae31022619a14be48b6cbb2c716b90f5151d160758dec7b0e25b56e29a925e21e195841c3e1aefdc  jackpotlte-touch.service
 "

@@ -1,0 +1,10 @@
+[Unit]
+Description=Re-probe the s6sy761 touchscreen once at boot
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/jackpotlte-touch
+
+[Install]
+WantedBy=multi-user.target

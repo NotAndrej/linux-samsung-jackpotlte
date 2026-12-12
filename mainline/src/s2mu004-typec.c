@@ -464,12 +464,6 @@ static int s2mu004_cc_regs_show(struct seq_file *m, void *unused)
 }
 DEFINE_SHOW_ATTRIBUTE(s2mu004_cc_regs);
 
-/*
- * Read the 7 interrupt status words (reading clears them), then let PLUG_MON2
- * say which side of the port we are: SINK means the partner is a source and we
- * are the UFP (device), SOURCE means the partner is a sink and we are the DFP
- * (host). Anything else is a plain detach.
- */
 /* the charger driver polls this; non-zero once a PD contract is closed */
 unsigned int s2mu004_pd_input_ma;
 EXPORT_SYMBOL_GPL(s2mu004_pd_input_ma);
@@ -599,6 +593,12 @@ static void s2mu004_cc_pd_update(struct s2mu004_cc *cc, const u8 *status)
 	s2mu004_pd_input_ma = cc->pd_state == PD_CONTRACT ? cc->pd_ma : 0;
 }
 
+/*
+ * Read the 7 interrupt status words (reading clears them), then let PLUG_MON2
+ * say which side of the port we are: SINK means the partner is a source and we
+ * are the UFP (device), SOURCE means the partner is a sink and we are the DFP
+ * (host). Anything else is a plain detach.
+ */
 static void s2mu004_cc_update(struct s2mu004_cc *cc)
 {
 	u8 status[S2MU004_CC_NUM_INT];

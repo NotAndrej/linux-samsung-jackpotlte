@@ -74,8 +74,9 @@ static const u32 s5k2p6_mbus_formats[] = {
 };
 
 static const char * const s5k2p6_supply_names[] = {
+	"vddd",		/* digital core, 1.2 V */
+	"vdda",		/* analog, 2.8 V */
 	"vddio",	/* I/O, 1.8 V */
-	"vddd",		/* digital core */
 };
 
 #define S5K2P6_NUM_SUPPLIES	ARRAY_SIZE(s5k2p6_supply_names)

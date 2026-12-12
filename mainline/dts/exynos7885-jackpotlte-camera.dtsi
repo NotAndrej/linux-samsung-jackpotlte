@@ -138,6 +138,7 @@
 		pinctrl-0 = <&cis_clk0>;
 		reset-gpios = <&gpf3 2 GPIO_ACTIVE_LOW>;
 		vddd-supply = <&cam_vdd>;
+		vdda-supply = <&cam_afvdd>;
 		vddio-supply = <&cam_vddio>;
 		lens-focus = <&ak7372>;
 		orientation = <1>;	/* back */

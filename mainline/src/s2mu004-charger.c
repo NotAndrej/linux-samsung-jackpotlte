@@ -36,6 +36,9 @@
 #include <linux/regmap.h>
 #include <linux/workqueue.h>
 
+/* set by the CC/PD driver once a PD contract is closed */
+extern unsigned int s2mu004_pd_input_ma;
+
 /* S2MU004 charger block registers (downstream s2mu004-private.h) */
 #define S2MU004_CHG_STATUS0		0x0a
 #define S2MU004_CHG_STATUS1		0x0b
@@ -286,6 +289,12 @@ static int s2mu004_chg_set_limits(struct s2mu004_chg *chg)
 		}
 	}
 
+	/* a closed PD contract knows the current better than BC1.2 does */
+	if (s2mu004_pd_input_ma) {
+		input_ma = s2mu004_pd_input_ma > 2500 ? 2500 : s2mu004_pd_input_ma;
+		charge_ma = input_ma;
+	}
+
 	ret = regmap_update_bits(chg->regmap, S2MU004_CHG_CTRL2,
 				 S2MU004_CHG_ILIM_MASK,
 				 s2mu004_chg_ilim_val(input_ma) <<
@@ -328,6 +337,9 @@ static void s2mu004_chg_work(struct work_struct *work)
 
 	s2mu004_chg_kick_wdt(chg);
 	s2mu004_chg_update(chg);
+	/* re-apply every poll: a PD contract can close after VBUS came up */
+	if (chg->online)
+		s2mu004_chg_set_limits(chg);
 
 	schedule_delayed_work(&chg->work, msecs_to_jiffies(S2MU004_CHG_POLL_MS));
 }

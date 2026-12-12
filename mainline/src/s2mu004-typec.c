@@ -359,6 +359,30 @@ static struct i2c_driver s2mu004_muic_driver = {
 /* the role only moves when PLUG_MON2 has agreed for this many 100 ms polls */
 #define S2MU004_CC_STABLE_POLLS		3
 
+/* PD messaging block (vendor s2mu004-usbpd spec) */
+#define S2MU004_CC_MSG_SEND_CON		0x90
+#define S2MU004_CC_MSG_HEADER_L		0x91
+#define S2MU004_CC_MSG_OBJECT0		0x93
+#define S2MU004_CC_ID_MONITOR		0xf8
+#define S2MU004_CC_SEND_EN		BIT(0)
+#define S2MU004_CC_OP_MODE		BIT(1)
+/* INT_STATUS words, in the order the 7-byte block is read from 0xe0 */
+#define S2MU004_CC_INT_ACCEPT		BIT(0)	/* word 0 */
+#define S2MU004_CC_INT_GOODCRC		BIT(1)
+#define S2MU004_CC_INT_PSRDY		BIT(4)	/* word 1 */
+#define S2MU004_CC_INT_REJECT		BIT(5)
+#define S2MU004_CC_INT_SRCCAP		BIT(5)	/* word 2 */
+#define S2MU004_CC_INT_MSG_ERROR	BIT(1)	/* word 4 */
+
+/* minimal PD sink state */
+enum {
+	PD_IDLE,
+	PD_WAIT_SRC_CAP,
+	PD_WAIT_ACCEPT,
+	PD_WAIT_PSRDY,
+	PD_CONTRACT,
+};
+
 struct s2mu004_cc {
 	struct device *dev;
 	struct i2c_client *client;
@@ -373,6 +397,9 @@ struct s2mu004_cc {
 
 	enum usb_role cand_role;
 	unsigned int cand_count;
+
+	int pd_state;
+	unsigned int pd_ma;
 
 	struct delayed_work poll_work;
 	struct dentry *debugfs;
@@ -443,6 +470,124 @@ DEFINE_SHOW_ATTRIBUTE(s2mu004_cc_regs);
  * are the UFP (device), SOURCE means the partner is a sink and we are the DFP
  * (host). Anything else is a plain detach.
  */
+/* the charger driver polls this; non-zero once a PD contract is closed */
+unsigned int s2mu004_pd_input_ma;
+EXPORT_SYMBOL_GPL(s2mu004_pd_input_ma);
+
+/* --- minimal USB-PD sink: just enough for a charger to close a 5 V contract --- */
+
+static int s2mu004_cc_pd_send(struct s2mu004_cc *cc, u16 header, u32 *obj, int n)
+{
+	u8 hdr[2] = { header & 0xff, header >> 8 };
+	int id, i;
+
+	id = s2mu004_cc_read(cc, S2MU004_CC_ID_MONITOR);
+	if (id >= 0)
+		hdr[1] |= (id & 7) << 1;
+
+	if (i2c_smbus_write_i2c_block_data(cc->client, S2MU004_CC_MSG_HEADER_L, 2, hdr))
+		return -EIO;
+
+	for (i = 0; i < n; i++) {
+		u8 b[4] = { (u8)obj[i], (u8)(obj[i] >> 8),
+			    (u8)(obj[i] >> 16), (u8)(obj[i] >> 24) };
+
+		if (i2c_smbus_write_i2c_block_data(cc->client,
+						   S2MU004_CC_MSG_OBJECT0 + 4 * i,
+						   4, b))
+			return -EIO;
+	}
+
+	s2mu004_cc_write(cc, S2MU004_CC_MSG_SEND_CON,
+			 S2MU004_CC_OP_MODE | S2MU004_CC_SEND_EN);
+	usleep_range(1000, 1500);
+	s2mu004_cc_write(cc, S2MU004_CC_MSG_SEND_CON, S2MU004_CC_OP_MODE);
+
+	return 0;
+}
+
+static void s2mu004_cc_pd_attach(struct s2mu004_cc *cc)
+{
+	u8 mask[7] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+
+	/* PD messaging only runs with the block's low-power mode off */
+	s2mu004_cc_update_bits(cc, S2MU004_CC_PD_CTRL, S2MU004_CC_LPM_EN, 0);
+	/* we are the sink: UFP, power role sink */
+	s2mu004_cc_update_bits(cc, S2MU004_CC_PLUG_CTRL_MSG,
+			       S2MU004_CC_MSG_DATA_ROLE | S2MU004_CC_MSG_POWER_ROLE, 0);
+
+	mask[0] &= ~(S2MU004_CC_INT_ACCEPT | S2MU004_CC_INT_GOODCRC);
+	mask[1] &= ~(S2MU004_CC_INT_PSRDY | S2MU004_CC_INT_REJECT);
+	mask[2] &= ~S2MU004_CC_INT_SRCCAP;
+	mask[4] &= ~(S2MU004_CC_INT_PLUG | S2MU004_CC_INT_DETACH);
+	i2c_smbus_write_i2c_block_data(cc->client, S2MU004_CC_INT_MASK0, 7, mask);
+
+	cc->pd_state = PD_WAIT_SRC_CAP;
+}
+
+static void s2mu004_cc_pd_src_cap(struct s2mu004_cc *cc)
+{
+	u8 hdr[2];
+	u32 pdo[7];
+	u32 rdo;
+	int n, i, pos = -1, ma = 0;
+
+	if (i2c_smbus_read_i2c_block_data(cc->client, S2MU004_CC_MSG_HEADER_L,
+					  2, hdr) < 0)
+		return;
+
+	n = ((hdr[1] << 8 | hdr[0]) >> 12) & 0x7;
+	if (!n || n > (int)ARRAY_SIZE(pdo))
+		return;
+
+	for (i = 0; i < n; i++) {
+		u8 b[4];
+
+		if (i2c_smbus_read_i2c_block_data(cc->client,
+						  S2MU004_CC_MSG_OBJECT0 + 4 * i,
+						  4, b) < 0)
+			return;
+		pdo[i] = (u32)b[0] | (u32)b[1] << 8 | (u32)b[2] << 16 |
+			 (u32)b[3] << 24;
+	}
+
+	/* first fixed 5 V supply; ask for all the current it offers */
+	for (i = 0; i < n; i++) {
+		if (((pdo[i] >> 30) & 3) == 0 &&
+		    ((pdo[i] >> 10) & 0x3ff) * 50 == 5000) {
+			pos = i + 1;
+			ma = (pdo[i] & 0x3ff) * 10;
+			break;
+		}
+	}
+	if (pos < 0)
+		return;
+
+	rdo = (u32)pos << 28 | ((ma / 10) << 10) | (ma / 10);
+	if (!s2mu004_cc_pd_send(cc, 0x1042 /* Request, 1 obj, PD2.0 */, &rdo, 1)) {
+		cc->pd_ma = ma;
+		cc->pd_state = PD_WAIT_ACCEPT;
+	}
+}
+
+static void s2mu004_cc_pd_update(struct s2mu004_cc *cc, const u8 *status)
+{
+	if ((status[0] & S2MU004_CC_INT_ACCEPT) && cc->pd_state == PD_WAIT_ACCEPT)
+		cc->pd_state = PD_WAIT_PSRDY;
+
+	if ((status[1] & S2MU004_CC_INT_PSRDY) && cc->pd_state == PD_WAIT_PSRDY)
+		cc->pd_state = PD_CONTRACT;
+
+	if (cc->pd_state == PD_WAIT_SRC_CAP && (status[2] & S2MU004_CC_INT_SRCCAP))
+		s2mu004_cc_pd_src_cap(cc);
+
+	if ((status[1] & S2MU004_CC_INT_REJECT) ||
+	    (status[4] & S2MU004_CC_INT_MSG_ERROR))
+		cc->pd_state = PD_IDLE;
+
+	s2mu004_pd_input_ma = cc->pd_state == PD_CONTRACT ? cc->pd_ma : 0;
+}
+
 static void s2mu004_cc_update(struct s2mu004_cc *cc)
 {
 	u8 status[S2MU004_CC_NUM_INT];
@@ -456,6 +601,8 @@ static void s2mu004_cc_update(struct s2mu004_cc *cc)
 					    S2MU004_CC_NUM_INT, status);
 	if (ret < 0)
 		dev_err(cc->dev, "failed to read the interrupts: %d\n", ret);
+	else if (cc->pd_state != PD_IDLE)
+		s2mu004_cc_pd_update(cc, status);
 
 	mon2 = s2mu004_cc_read(cc, S2MU004_CC_PLUG_MON2);
 	if (mon2 < 0) {
@@ -528,6 +675,13 @@ static void s2mu004_cc_update(struct s2mu004_cc *cc)
 
 	if (role == USB_ROLE_HOST)
 		s2mu004_cc_set_vbus(cc, true);
+
+	if (role == USB_ROLE_DEVICE) {
+		s2mu004_cc_pd_attach(cc);
+	} else {
+		cc->pd_state = PD_IDLE;
+		s2mu004_pd_input_ma = 0;
+	}
 
 	/* pin the port to the settled role, as the vendor's attach does */
 	if (role == USB_ROLE_HOST)

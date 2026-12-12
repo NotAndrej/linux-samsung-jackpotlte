@@ -176,7 +176,7 @@ new file mode 100644
 index 0000000..c7ac15b
 --- /dev/null
 +++ b/drivers/iio/common/ssp_sensors/ssp_firmware.c
-@@ -0,0 +1,490 @@
+@@ -0,0 +1,483 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + *  Copyright (C) 2015, Samsung Electronics Co. Ltd. All Rights Reserved.
@@ -647,13 +647,6 @@ index 0000000..c7ac15b
 +	spi->max_speed_hz = saved_speed;
 +	if (spi_setup(spi))
 +		dev_err(&spi->dev, "cannot restore the spi settings\n");
-+
-+	/*
-+	 * GO should have started the new application already; the reset makes
-+	 * sure it runs even if GO was not reached (BOOT0 is low again).
-+	 */
-+	ssp_toggle_mcu_reset_gpio(data);
-+	msleep(SSP_SW_RESET_TIME);
 +
 +	if (ret < 0)
 +		data->fw_dl_state = SSP_FW_DL_STATE_FAIL;

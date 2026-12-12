@@ -467,6 +467,7 @@ static int s5k2p6_enable_streams(struct v4l2_subdev *sd,
 
 	ret = __v4l2_ctrl_handler_setup(s5k2p6->sd.ctrl_handler);
 
+	cci_write(s5k2p6->regmap, CCI_REG16(0x6028), 0x4000, &ret);
 	cci_write(s5k2p6->regmap, S5K2P6_REG_ORIENTATION,
 		  (s5k2p6->vflip->val ? S5K2P6_VFLIP : 0) |
 		  (s5k2p6->hflip->val ? S5K2P6_HFLIP : 0), &ret);

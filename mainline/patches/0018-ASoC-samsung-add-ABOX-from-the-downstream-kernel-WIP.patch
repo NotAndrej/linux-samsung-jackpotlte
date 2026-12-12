@@ -646,7 +646,7 @@ new file mode 100644
 index 000000000..45892cc45
 --- /dev/null
 +++ b/sound/soc/samsung/abox/abox.c
-@@ -0,0 +1,6042 @@
+@@ -0,0 +1,6034 @@
 +/* sound/soc/samsung/abox/abox.c
 + *
 + * ALSA SoC Audio Layer - Samsung Abox driver

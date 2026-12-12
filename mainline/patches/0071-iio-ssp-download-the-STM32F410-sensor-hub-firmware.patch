@@ -176,7 +176,7 @@ new file mode 100644
 index 0000000..c7ac15b
 --- /dev/null
 +++ b/drivers/iio/common/ssp_sensors/ssp_firmware.c
-@@ -0,0 +1,422 @@
+@@ -0,0 +1,490 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + *  Copyright (C) 2015, Samsung Electronics Co. Ltd. All Rights Reserved.
@@ -208,6 +208,7 @@ index 0000000..c7ac15b
 +#define STM32_BL_DUMMY			0x00
 +
 +#define STM32_BL_WMEM			0x31
++#define STM32_BL_RMEM			0x11
 +#define STM32_BL_GO			0x21
 +#define STM32_BL_EXT_ERASE		0x44
 +#define STM32_BL_WR_UNPROTECT		0x73
@@ -383,6 +384,58 @@ index 0000000..c7ac15b
 +	return 0;
 +}
 +
++/* Read Memory (0x11): what the bootloader reports back from flash */
++static int ssp_stm32_bl_read_mem(struct spi_device *spi, u32 addr,
++				 u8 *buf, size_t len)
++{
++	u8 cnt[2];
++	size_t i;
++	int ret;
++
++	if (!len || len > STM32_BL_MAX_XFER_SIZE)
++		return -EINVAL;
++
++	ret = ssp_stm32_bl_send_cmd(spi, STM32_BL_RMEM, STM32_BL_ACKCMD_TIMEOUT);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	ret = ssp_stm32_bl_send_addr(spi, addr);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	cnt[0] = len - 1;
++	cnt[1] = ~cnt[0];
++	ret = spi_write(spi, cnt, sizeof(cnt));
++	if (ret < 0)
++		return ret;
++
++	ret = ssp_stm32_bl_read_ack(spi, STM32_BL_ACKCMD_TIMEOUT);
++	if (ret != STM32_BL_ACK)
++		return ret < 0 ? ret : -EPROTO;
++
++	for (i = 0; i < len; i++) {
++		u8 tx = STM32_BL_DUMMY;
++		struct spi_transfer t = {
++			.tx_buf = &tx,
++			.rx_buf = &buf[i],
++			.len = 1,
++			.bits_per_word = 8,
++		};
++
++		ret = spi_sync_transfer(spi, &t, 1);
++		if (ret < 0)
++			return ret;
++	}
++
++	{
++		u8 ack = STM32_BL_ACK;
++
++		ret = spi_write(spi, &ack, 1);
++	}
++
++	return ret;
++}
++
 +static int ssp_stm32_bl_load(struct spi_device *spi, u32 addr,
 +			     const u8 *data, size_t size)
 +{
@@ -491,6 +544,21 @@ index 0000000..c7ac15b
 +	ret = ssp_stm32_bl_load(spi, STM32_BL_APP_ADDR, fw->data, fw->size);
 +	if (ret < 0)
 +		return ret;
++
++	/* does the flash hold what we wrote, or are the writes dropped? */
++	{
++		u8 rb[16];
++		int r = ssp_stm32_bl_read_mem(spi, STM32_BL_APP_ADDR, rb,
++					      sizeof(rb));
++
++		if (r)
++			dev_warn(&spi->dev, "readback failed: %d\n", r);
++		else if (memcmp(rb, fw->data, sizeof(rb)))
++			dev_warn(&spi->dev, "flash differs: %*ph vs %*ph\n",
++				 (int)sizeof(rb), rb, (int)sizeof(rb), fw->data);
++		else
++			dev_info(&spi->dev, "flash readback matches\n");
++	}
 +
 +	return ssp_stm32_bl_go(spi, STM32_BL_APP_ADDR);
 +}

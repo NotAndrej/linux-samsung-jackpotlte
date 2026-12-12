@@ -6150,14 +6150,6 @@ index 000000000..45892cc45
 +
 +	dev_dbg(&data->pdev->dev, "%s(%lu)\n", __func__, action);
 +
-+	switch (action) {
-+	case PM_SUSPEND_PREPARE:
-+		pm_runtime_put_sync(&data->pdev->dev);
-+		break;
-+	case PM_POST_SUSPEND:
-+		pm_runtime_get_sync(&data->pdev->dev);
-+		break;
-+	}
 +	return NOTIFY_OK;
 +}
 +

@@ -1,5 +1,5 @@
 diff --git a/drivers/media/platform/samsung/exynos7885-csis/exynos7885-csis.c b/drivers/media/platform/samsung/exynos7885-csis/exynos7885-csis.c
-index f0429b551..914542077 100644
+index f0429b551..f29147804 100644
 --- a/drivers/media/platform/samsung/exynos7885-csis/exynos7885-csis.c
 +++ b/drivers/media/platform/samsung/exynos7885-csis/exynos7885-csis.c
 @@ -453,6 +453,10 @@ static irqreturn_t csis_irq(int irq, void *data)
@@ -13,7 +13,30 @@ index f0429b551..914542077 100644
  	spin_lock(&csis->slock);
  
  	/* The end of one frame first: the start of the next may be pending */
-@@ -584,6 +588,18 @@ static int csis_start_streaming(struct vb2_queue *q, unsigned int count)
+@@ -555,12 +559,22 @@ static void csis_return_buffers(struct csis *csis, enum vb2_buffer_state state)
+ 	spin_unlock_irqrestore(&csis->slock, flags);
+ }
+ 
++static uint dbg_settle;
++module_param(dbg_settle, uint, 0644);
++static uint dbg_lanes;
++module_param(dbg_lanes, uint, 0644);
++
+ static int csis_start_streaming(struct vb2_queue *q, unsigned int count)
+ {
+ 	struct csis *csis = vb2_get_drv_priv(q);
+ 	unsigned long flags;
+ 	int ret;
+ 
++	if (dbg_settle)
++		csis->hs_settle = dbg_settle;
++	if (dbg_lanes)
++		csis->lanes = dbg_lanes;
++
+ 	ret = video_device_pipeline_start(&csis->vdev, &csis->pipe);
+ 	if (ret)
+ 		goto return_buffers;
+@@ -584,6 +598,18 @@ static int csis_start_streaming(struct vb2_queue *q, unsigned int count)
  	if (ret)
  		goto free_scratch;
  

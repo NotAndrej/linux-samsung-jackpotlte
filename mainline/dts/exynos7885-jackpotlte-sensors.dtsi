@@ -76,7 +76,7 @@
 	ssp_mcu_ap: ssp-mcu-ap-pins {
 		samsung,pins = "gpa1-3";	/* mcu_int2, hub -> AP handshake */
 		samsung,pin-function = <EXYNOS_PIN_FUNC_INPUT>;
-		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
 	};
 
 	grip_irq: grip-irq-pins {

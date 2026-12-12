@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * microSD slot of the Galaxy A8 (2018). The MMC2 host on gpf4 with a
+ * hybrid-tray card detect on gpa0-7, as in the vendor DT. Card power is
+ * LDO35 (vmmc) and I/O is LDO2 (vqmmc).
+ */
+#include <dt-bindings/gpio/gpio.h>
+
+&mmc_2 {
+	bus-width = <4>;
+	cap-sd-highspeed;
+	disable-wp;
+	card-detect-delay = <200>;
+	cd-gpios = <&gpa0 7 GPIO_ACTIVE_LOW>;
+	vmmc-supply = <&vmmc_sd>;
+	vqmmc-supply = <&vqmmc_sd>;
+	samsung,dw-mshc-ciu-div = <3>;
+	samsung,dw-mshc-sdr-timing = <0 2>;
+	samsung,dw-mshc-ddr-timing = <1 2>;
+
+	pinctrl-names = "default";
+	pinctrl-0 = <&sd2_clk &sd2_cmd &sd2_bus1 &sd2_bus4 &sd_cd>;
+
+	status = "okay";
+};
+
+&pinctrl_alive {
+	sd_cd: sd-cd-pins {
+		samsung,pins = "gpa0-7";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+	};
+};
+
+&speedy {
+	pmic@0 {
+		regulators {
+			vqmmc_sd: ldo2 {
+				regulator-name = "vqmmc_sd";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3375000>;
+			};
+
+			vmmc_sd: ldo35 {
+				regulator-name = "vmmc_sd";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3000000>;
+			};
+		};
+	};
+};

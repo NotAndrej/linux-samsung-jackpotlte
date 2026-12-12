@@ -25,6 +25,13 @@ INC='#include "exynos7885-jackpotlte-display.dtsi"'
 DTS="$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte.dts"
 grep -qF "$INC" "$DTS" || printf '\n%s\n' "$INC" >> "$DTS"
 
+# microSD: MMC2 host (gpf4 data, gpa0-7 card detect, LDO2/LDO35 rails)
+cp "$M/dts/exynos7885-jackpotlte-sd.dtsi" \
+	"$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte-sd.dtsi"
+
+INC='#include "exynos7885-jackpotlte-sd.dtsi"'
+grep -qF "$INC" "$DTS" || printf '\n%s\n' "$INC" >> "$DTS"
+
 # USB-C: S2MU004 MUIC (D+/D- switch + OTG boost) and the PD/CC block that
 # drives the dwc3 role switch
 cp "$M/src/s2mu004-typec.c" "$K/drivers/usb/typec/s2mu004-typec.c"

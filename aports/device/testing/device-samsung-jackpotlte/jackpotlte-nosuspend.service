@@ -1,0 +1,12 @@
+[Unit]
+Description=Disable suspend (s2idle glitches the ABOX and drops Wi-Fi)
+After=multi-user.target
+Requires=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+
+[Install]
+WantedBy=multi-user.target

@@ -41,6 +41,8 @@
 #define S2MU004_CHG_STATUS1		0x0b
 #define S2MU004_CHG_STATUS3		0x0d
 #define S2MU004_CHG_CTRL0		0x10
+#define S2MU004_CHG_CTRL2		0x12
+#define S2MU004_CHG_CTRL9		0x19
 #define S2MU004_CHG_CTRL13		0x1d
 #define S2MU004_CHG_CTRL14		0x1e
 
@@ -71,6 +73,27 @@
 /* CHG_CTRL13/14: charging watchdog */
 #define S2MU004_CHG_WDT_EN		BIT(1)
 #define S2MU004_CHG_WDT_CLR		BIT(0)
+
+/* CHG_CTRL2: wired input current limit, 50 mA + 25 mA/step (max 0x62) */
+#define S2MU004_CHG_ILIM_SHIFT		0
+#define S2MU004_CHG_ILIM_MASK		GENMASK(6, 0)
+/* CHG_CTRL9: fast-charge current, 25 mA/step (max 0x7d) */
+#define S2MU004_CHG_ICHG_SHIFT		0
+#define S2MU004_CHG_ICHG_MASK		GENMASK(6, 0)
+
+/*
+ * BC1.2 runs in the MUIC; without a limit the charger block stays at its
+ * power-on default (a few hundred mA) and the phone drains faster than it
+ * fills.  Read the MUIC's result and use the downstream currents per cable.
+ */
+#define S2MU004_CHG_MUIC_DEV1		0x62
+#define S2MU004_CHG_MUIC_DCP		BIT(6)
+#define S2MU004_CHG_MUIC_CDP		BIT(5)
+
+#define S2MU004_CHG_DCP_INPUT_MA	1500
+#define S2MU004_CHG_DCP_CHARGE_MA	2300
+#define S2MU004_CHG_USB_INPUT_MA	500
+#define S2MU004_CHG_USB_CHARGE_MA	500
 
 #define S2MU004_CHG_POLL_MS		5000
 
@@ -224,6 +247,58 @@ static void s2mu004_chg_kick_wdt(struct s2mu004_chg *chg)
 	dev_info(chg->dev, "restarted charging after a watchdog fault\n");
 }
 
+static unsigned int s2mu004_chg_ilim_val(unsigned int ma)
+{
+	if (ma < 50)
+		return 0;
+	if (ma > 2500)
+		ma = 2500;
+
+	return (ma - 50) / 25;
+}
+
+static unsigned int s2mu004_chg_ichg_val(unsigned int ma)
+{
+	if (ma < 50)
+		return 0;
+	if (ma > 3150)
+		ma = 3150;
+
+	return ma / 25 - 1;
+}
+
+/* S-Boot does not necessarily leave these at a usable value */
+static int s2mu004_chg_set_limits(struct s2mu004_chg *chg)
+{
+	unsigned int input_ma = S2MU004_CHG_USB_INPUT_MA;
+	unsigned int charge_ma = S2MU004_CHG_USB_CHARGE_MA;
+	unsigned int dev1;
+	int ret;
+
+	/* a dedicated charger wants far more than the USB defaults */
+	if (!regmap_read(chg->regmap, S2MU004_CHG_MUIC_DEV1, &dev1)) {
+		if (dev1 & S2MU004_CHG_MUIC_DCP) {
+			input_ma = S2MU004_CHG_DCP_INPUT_MA;
+			charge_ma = S2MU004_CHG_DCP_CHARGE_MA;
+		} else if (dev1 & S2MU004_CHG_MUIC_CDP) {
+			input_ma = S2MU004_CHG_DCP_INPUT_MA;
+			charge_ma = S2MU004_CHG_DCP_INPUT_MA;
+		}
+	}
+
+	ret = regmap_update_bits(chg->regmap, S2MU004_CHG_CTRL2,
+				 S2MU004_CHG_ILIM_MASK,
+				 s2mu004_chg_ilim_val(input_ma) <<
+				 S2MU004_CHG_ILIM_SHIFT);
+	if (ret)
+		return ret;
+
+	return regmap_update_bits(chg->regmap, S2MU004_CHG_CTRL9,
+				  S2MU004_CHG_ICHG_MASK,
+				  s2mu004_chg_ichg_val(charge_ma) <<
+				  S2MU004_CHG_ICHG_SHIFT);
+}
+
 static void s2mu004_chg_update(struct s2mu004_chg *chg)
 {
 	int online, status;
@@ -234,6 +309,10 @@ static void s2mu004_chg_update(struct s2mu004_chg *chg)
 
 	if (online == chg->online && status == chg->status)
 		return;
+
+	/* a cable just came in: ask for the full input current */
+	if (online)
+		s2mu004_chg_set_limits(chg);
 
 	chg->online = online;
 	chg->status = status;
@@ -300,6 +379,8 @@ static int s2mu004_chg_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
+	/* a charger may already be in: give it a real input current limit */
+	s2mu004_chg_set_limits(chg);
 	s2mu004_chg_kick_wdt(chg);
 	s2mu004_chg_update(chg);
 	schedule_delayed_work(&chg->work, msecs_to_jiffies(S2MU004_CHG_POLL_MS));

@@ -196,6 +196,7 @@ static struct platform_driver jackpotlte_driver = {
 	.driver = {
 		.name = "jackpotlte-sound",
 		.of_match_table = jackpotlte_of_match,
+		.pm = &snd_soc_pm_ops,
 	},
 };
 module_platform_driver(jackpotlte_driver);

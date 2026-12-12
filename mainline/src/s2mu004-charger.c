@@ -295,7 +295,8 @@ static int s2mu004_chg_set_limits(struct s2mu004_chg *chg)
 	if (s2mu004_pd_input_ma) {
 		input_ma = s2mu004_pd_input_ma > S2MU004_CHG_PD_INPUT_MA ?
 			   S2MU004_CHG_PD_INPUT_MA : s2mu004_pd_input_ma;
-		charge_ma = input_ma;
+		charge_ma = s2mu004_pd_input_ma > S2MU004_CHG_DCP_CHARGE_MA ?
+			    S2MU004_CHG_DCP_CHARGE_MA : s2mu004_pd_input_ma;
 	}
 
 	ret = regmap_update_bits(chg->regmap, S2MU004_CHG_CTRL2,

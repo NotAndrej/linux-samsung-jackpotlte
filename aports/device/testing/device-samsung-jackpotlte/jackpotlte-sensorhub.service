@@ -1,0 +1,10 @@
+[Unit]
+Description=Re-bind the sensor hub once the firmware is reachable
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/jackpotlte-sensorhub
+
+[Install]
+WantedBy=multi-user.target

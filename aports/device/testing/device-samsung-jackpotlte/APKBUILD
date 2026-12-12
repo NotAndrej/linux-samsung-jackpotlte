@@ -19,7 +19,7 @@ source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	kernel-cmdline-00-base.conf kernel-cmdline-20-plymouth.conf
 	plasma-mobile-vtnr.conf waydroid-container-delegate.conf
 	gsk-cairo.conf flatpak-gsk-cairo.override 60_waydroid.nft waydroid-density.conf
-	vulkan-panvk.conf"
+	vulkan-panvk.conf jackpotlte-sensorhub.sh jackpotlte-sensorhub.service"
 install="$pkgname.post-install"
 subpackages="$pkgname-nonfree-firmware:nonfree_firmware"
 
@@ -69,6 +69,8 @@ package() {
 		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-led.service"
 	ln -s ../jackpotlte-bluetooth.service \
 		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-bluetooth.service"
+	ln -s ../jackpotlte-sensorhub.service \
+		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/jackpotlte-sensorhub.service"
 	# boot.img cmdline: no splash (hangs the initramfs rootfs mount), no quiet.
 	install -Dm644 "$startdir/kernel-cmdline-00-base.conf" \
 		"$pkgdir/etc/kernel-cmdline.d/00-base.conf"
@@ -94,6 +96,11 @@ package() {
 	# Mali-G71 has Vulkan 1.3, but Mesa only enables panvk on v6 with this opt-in
 	install -Dm644 "$startdir/vulkan-panvk.conf" \
 		"$pkgdir/etc/environment.d/50-vulkan-panvk.conf"
+	# the built-in hub driver probes before the rootfs, so bind it again later
+	install -Dm755 "$startdir/jackpotlte-sensorhub.sh" \
+		"$pkgdir/usr/libexec/jackpotlte-sensorhub"
+	install -Dm644 "$startdir/jackpotlte-sensorhub.service" \
+		"$pkgdir/usr/lib/systemd/system/jackpotlte-sensorhub.service"
 }
 
 nonfree_firmware() {
@@ -126,4 +133,6 @@ d870365b73251fa4c96523f94c3188137c5841fe5fc471117f0b42642ef6308f605035a8eda82080
 7790710dddfc8633ffc788c1d41bd9f4059e769c95ce7d56833da28f649be1dcca88bb704b55ca4b052cb3412164751ad4588ce8dad690bd77763353a57e6f16  60_waydroid.nft
 1a907f75361728fdea5a56b96a505d2e00d8bd7628a23baba9700421a361b1210b3581763d6ef4c2766e7b77b5a2c169f4fe5fcae0ce31b3d78ed4d83bb93e66  waydroid-density.conf
 236895b1f6c74a0cc6e6ad32b253ab0505081a7c498e6678e5661911fc4e5eb49c92eb55ea01e660ea619a4faae7e1732af3ad0dbe2c095a680540f6ccc3670e  vulkan-panvk.conf
+28f23db8a5568594ba3185d9278c71ef96db828fc981fc9ed67d2432abc8ed85d7f638d6e27429ce2eacbfe3f8d3dc45d1b8a8bbec46920eb58595b1582f7902  jackpotlte-sensorhub.sh
+7942646f4292388837aad9992c1691ffcae6523e6ff74e50b1cb912617cc61f28934585d8fb2611490ccf1241729862c7fa7c6ee35484b90e21ae5ec1a37873d  jackpotlte-sensorhub.service
 "

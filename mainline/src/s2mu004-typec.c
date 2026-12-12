@@ -356,6 +356,8 @@ static struct i2c_driver s2mu004_muic_driver = {
 #define S2MU004_CC_INT_DETACH		BIT(4)
 #define S2MU004_CC_INT_CC12		BIT(6)
 #define S2MU004_CC_NUM_INT		7
+/* the role only moves when PLUG_MON2 has agreed for this many 100 ms polls */
+#define S2MU004_CC_STABLE_POLLS		3
 
 struct s2mu004_cc {
 	struct device *dev;
@@ -368,7 +370,9 @@ struct s2mu004_cc {
 
 	enum usb_role role;
 	u8 last_mon2;
-	bool attached;
+
+	enum usb_role cand_role;
+	unsigned int cand_count;
 
 	struct delayed_work poll_work;
 	struct dentry *debugfs;
@@ -460,36 +464,38 @@ static void s2mu004_cc_update(struct s2mu004_cc *cc)
 	}
 
 	/*
-	 * PLUG_MON2 alone cannot tell "nothing attached" from a real partner:
-	 * with no cable the DRP toggle makes it look like a source, which is
-	 * the spurious host/OTG at boot.  Only the attach/detach interrupts
-	 * say whether something is really there.
+	 * With no cable the DRP toggle can make PLUG_MON2 read like a source,
+	 * so one sample is not trusted: the role only moves once the same
+	 * answer has been seen a few polls (the interrupt is not reliable).
 	 */
-	if (status[4] & S2MU004_CC_INT_DETACH)
-		cc->attached = false;
-	else if (status[4] & S2MU004_CC_INT_PLUG)
-		cc->attached = true;
+	switch (mon2 & S2MU004_CC_PR_MASK) {
+	case S2MU004_CC_PR_SOURCE:
+		role = USB_ROLE_HOST;
+		break;
+	case S2MU004_CC_PR_SINK:
+		role = USB_ROLE_DEVICE;
+		break;
+	default:
+		/*
+		 * A partner that is a sink makes us the host (source); this
+		 * revision reports that with the alternate source bit.
+		 */
+		role = (mon2 & S2MU004_CC_PR_SOURCE_ALT) ?
+			USB_ROLE_HOST : USB_ROLE_NONE;
+		break;
+	}
 
-	if (!cc->attached)
-		role = USB_ROLE_NONE;
-	else
-		switch (mon2 & S2MU004_CC_PR_MASK) {
-		case S2MU004_CC_PR_SOURCE:
-			role = USB_ROLE_HOST;
-			break;
-		case S2MU004_CC_PR_SINK:
-			role = USB_ROLE_DEVICE;
-			break;
-		default:
-			/*
-			 * A partner that is a sink makes us the host (source);
-			 * this revision reports that with the alternate source
-			 * bit.
-			 */
-			role = (mon2 & S2MU004_CC_PR_SOURCE_ALT) ?
-				USB_ROLE_HOST : USB_ROLE_NONE;
-			break;
-		}
+	if (role == cc->cand_role)
+		cc->cand_count++;
+	else {
+		cc->cand_role = role;
+		cc->cand_count = 1;
+	}
+
+	if (cc->cand_count < S2MU004_CC_STABLE_POLLS) {
+		mutex_unlock(&cc->lock);
+		return;
+	}
 
 	if (mon2 != cc->last_mon2) {
 		dev_info(cc->dev,
@@ -540,7 +546,7 @@ static void s2mu004_cc_poll(struct work_struct *work)
 
 	/* The MUIC IRQ stops firing after boot, so poll the attach state. */
 	s2mu004_cc_update(cc);
-	schedule_delayed_work(&cc->poll_work, msecs_to_jiffies(2000));
+	schedule_delayed_work(&cc->poll_work, msecs_to_jiffies(100));
 }
 
 static int s2mu004_cc_hw_init(struct s2mu004_cc *cc)
@@ -587,6 +593,7 @@ static int s2mu004_cc_probe(struct i2c_client *client)
 	cc->dev = dev;
 	cc->client = client;
 	cc->role = USB_ROLE_NONE;
+	cc->cand_role = USB_ROLE_NONE;
 	cc->last_mon2 = 0xff;
 	mutex_init(&cc->lock);
 	i2c_set_clientdata(client, cc);
@@ -627,7 +634,7 @@ static int s2mu004_cc_probe(struct i2c_client *client)
 	debugfs_create_file("regs", 0400, cc->debugfs, cc, &s2mu004_cc_regs_fops);
 
 	INIT_DELAYED_WORK(&cc->poll_work, s2mu004_cc_poll);
-	schedule_delayed_work(&cc->poll_work, msecs_to_jiffies(2000));
+	schedule_delayed_work(&cc->poll_work, msecs_to_jiffies(100));
 
 	/* a cable already in place raised its interrupt before we were here */
 	s2mu004_cc_update(cc);

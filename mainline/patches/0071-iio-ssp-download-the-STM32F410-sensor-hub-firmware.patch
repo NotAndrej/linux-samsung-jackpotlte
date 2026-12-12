@@ -574,8 +574,8 @@ index 0000000..c7ac15b
 +				 ret);
 +	} while (retry-- > 0 && ret < 0);
 +
-+	/* back to the application SPI mode (3, from the DT) and clock */
-+	spi->mode = SPI_MODE_3;
++	/* back to the application SPI mode (1) and clock */
++	spi->mode = SPI_MODE_1;
 +	spi->max_speed_hz = saved_speed;
 +	if (spi_setup(spi))
 +		dev_err(&spi->dev, "cannot restore the spi settings\n");

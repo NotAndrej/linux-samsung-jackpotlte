@@ -63,7 +63,6 @@ static int jackpotlte_front_end(struct device *dev, struct snd_soc_dai_link *lin
 	link->platforms = platform;
 	link->num_platforms = 1;
 	link->dynamic = 1;
-	link->ignore_suspend = 1;
 	if (capture) {
 		link->capture_only = 1;
 		link->trigger[SNDRV_PCM_STREAM_CAPTURE] = SND_SOC_DPCM_TRIGGER_POST;

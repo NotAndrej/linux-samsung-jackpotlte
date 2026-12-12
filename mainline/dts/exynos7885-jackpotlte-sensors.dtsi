@@ -129,7 +129,9 @@
 		sensorhub@0 {
 			compatible = "samsung,sensorhub-jackpotlte";
 			reg = <0>;
-			spi-max-frequency = <8000000>;
+			/* the vendor driver runs the hub at 4.8 MHz, not the 8 MHz
+			 * its DT node claims */
+			spi-max-frequency = <4800000>;
 			/* the hub's SSP application runs in SPI mode 1 (CPHA only);
 			 * the downloader switches to mode 0 for the bootloader */
 			spi-cpha;

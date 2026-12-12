@@ -29,3 +29,5 @@ notes/
 /alpine/
 /mainline/initramfs-phase0/
 /mainline/initramfs-phase1/
+
+/PROGRESS.md

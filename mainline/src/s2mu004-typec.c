@@ -530,7 +530,7 @@ static void s2mu004_cc_pd_src_cap(struct s2mu004_cc *cc)
 	u8 hdr[2];
 	u32 pdo[7];
 	u32 rdo;
-	int n, i, pos = -1, ma = 0;
+	int n, i, pos = -1, ma = 0, mv = 0, best = 0;
 
 	if (i2c_smbus_read_i2c_block_data(cc->client, S2MU004_CC_MSG_HEADER_L,
 					  2, hdr) < 0)
@@ -551,18 +551,27 @@ static void s2mu004_cc_pd_src_cap(struct s2mu004_cc *cc)
 			 (u32)b[3] << 24;
 	}
 
-	/* first fixed 5 V supply; ask for all the current it offers */
+	/* most powerful fixed supply up to 9 V, the PMIC's charging ceiling */
 	for (i = 0; i < n; i++) {
-		if (((pdo[i] >> 30) & 3) == 0 &&
-		    ((pdo[i] >> 10) & 0x3ff) * 50 == 5000) {
+		int v, c;
+
+		if (((pdo[i] >> 30) & 3) != 0)
+			continue;
+		v = ((pdo[i] >> 10) & 0x3ff) * 50;
+		c = (pdo[i] & 0x3ff) * 10;
+		if (v < 5000 || v > 9000 || c <= 0)
+			continue;
+		if (v * c > best) {
+			best = v * c;
 			pos = i + 1;
-			ma = (pdo[i] & 0x3ff) * 10;
-			break;
+			mv = v;
+			ma = c;
 		}
 	}
 	if (pos < 0)
 		return;
 
+	dev_info(cc->dev, "PD: requesting %d mV, %d mA\n", mv, ma);
 	rdo = (u32)pos << 28 | ((ma / 10) << 10) | (ma / 10);
 	if (!s2mu004_cc_pd_send(cc, 0x1042 /* Request, 1 obj, PD2.0 */, &rdo, 1)) {
 		cc->pd_ma = ma;
@@ -575,8 +584,10 @@ static void s2mu004_cc_pd_update(struct s2mu004_cc *cc, const u8 *status)
 	if ((status[0] & S2MU004_CC_INT_ACCEPT) && cc->pd_state == PD_WAIT_ACCEPT)
 		cc->pd_state = PD_WAIT_PSRDY;
 
-	if ((status[1] & S2MU004_CC_INT_PSRDY) && cc->pd_state == PD_WAIT_PSRDY)
+	if ((status[1] & S2MU004_CC_INT_PSRDY) && cc->pd_state == PD_WAIT_PSRDY) {
 		cc->pd_state = PD_CONTRACT;
+		dev_info(cc->dev, "PD: contract closed at %d mA\n", cc->pd_ma);
+	}
 
 	if (cc->pd_state == PD_WAIT_SRC_CAP && (status[2] & S2MU004_CC_INT_SRCCAP))
 		s2mu004_cc_pd_src_cap(cc);

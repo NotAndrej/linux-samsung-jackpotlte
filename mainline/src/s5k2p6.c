@@ -176,7 +176,7 @@ static const struct cci_reg_sequence s5k2p6_4608x3456_regs[] = {
 	{ CCI_REG16(0x3056), 0x0100 },
 	{ CCI_REG16(0x602a), 0x1bb0 },
 	{ CCI_REG16(0x6f12), 0x0000 },
-	{ CCI_REG16(0x0b0e), 0x0000 },
+	{ CCI_REG16(0x0b0e), 0x0100 },
 	{ CCI_REG16(0x30d8), 0x0100 },
 	{ CCI_REG16(0x31b0), 0x0008 },
 	{ CCI_REG16(0x0340), 0x0e1a },	/* frame length: 3610 lines */
@@ -215,7 +215,7 @@ static const struct cci_reg_sequence s5k2p6_2304x1728_regs[] = {
 	{ CCI_REG16(0x3056), 0x0100 },
 	{ CCI_REG16(0x602a), 0x1bb0 },
 	{ CCI_REG16(0x6f12), 0x0000 },
-	{ CCI_REG16(0x0b0e), 0x0000 },
+	{ CCI_REG16(0x0b0e), 0x0100 },
 	{ CCI_REG16(0x30d8), 0x0100 },
 	{ CCI_REG16(0x31b0), 0x0004 },
 	{ CCI_REG16(0x0340), 0x0e1a },
@@ -457,6 +457,11 @@ static int s5k2p6_enable_streams(struct v4l2_subdev *sd,
 
 	/* The link rate follows the mode; the receiver reads it from here */
 	__v4l2_ctrl_s_ctrl(s5k2p6->link_freq, s5k2p6->mode->link_freq_idx);
+
+	/* Release the sensor's internal ISP/ARM core, else it never drives MIPI */
+	cci_write(s5k2p6->regmap, CCI_REG16(0xfcfc), 0x4000, &ret);
+	cci_write(s5k2p6->regmap, CCI_REG16(0x6010), 0x0001, &ret);
+	usleep_range(3000, 3000);
 
 	cci_multi_reg_write(s5k2p6->regmap, s5k2p6_global_regs,
 			    ARRAY_SIZE(s5k2p6_global_regs), &ret);

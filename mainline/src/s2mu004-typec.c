@@ -368,6 +368,7 @@ struct s2mu004_cc {
 
 	enum usb_role role;
 	u8 last_mon2;
+	bool attached;
 
 	struct delayed_work poll_work;
 	struct dentry *debugfs;
@@ -458,22 +459,37 @@ static void s2mu004_cc_update(struct s2mu004_cc *cc)
 		return;
 	}
 
-	switch (mon2 & S2MU004_CC_PR_MASK) {
-	case S2MU004_CC_PR_SOURCE:
-		role = USB_ROLE_HOST;
-		break;
-	case S2MU004_CC_PR_SINK:
-		role = USB_ROLE_DEVICE;
-		break;
-	default:
-		/*
-		 * A partner that is a sink makes us the host (source); this
-		 * revision reports that with the ALternate source bit.
-		 */
-		role = (mon2 & S2MU004_CC_PR_SOURCE_ALT) ?
-			USB_ROLE_HOST : USB_ROLE_NONE;
-		break;
-	}
+	/*
+	 * PLUG_MON2 alone cannot tell "nothing attached" from a real partner:
+	 * with no cable the DRP toggle makes it look like a source, which is
+	 * the spurious host/OTG at boot.  Only the attach/detach interrupts
+	 * say whether something is really there.
+	 */
+	if (status[4] & S2MU004_CC_INT_DETACH)
+		cc->attached = false;
+	else if (status[4] & S2MU004_CC_INT_PLUG)
+		cc->attached = true;
+
+	if (!cc->attached)
+		role = USB_ROLE_NONE;
+	else
+		switch (mon2 & S2MU004_CC_PR_MASK) {
+		case S2MU004_CC_PR_SOURCE:
+			role = USB_ROLE_HOST;
+			break;
+		case S2MU004_CC_PR_SINK:
+			role = USB_ROLE_DEVICE;
+			break;
+		default:
+			/*
+			 * A partner that is a sink makes us the host (source);
+			 * this revision reports that with the alternate source
+			 * bit.
+			 */
+			role = (mon2 & S2MU004_CC_PR_SOURCE_ALT) ?
+				USB_ROLE_HOST : USB_ROLE_NONE;
+			break;
+		}
 
 	if (mon2 != cc->last_mon2) {
 		dev_info(cc->dev,

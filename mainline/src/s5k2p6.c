@@ -472,6 +472,11 @@ static int s5k2p6_enable_streams(struct v4l2_subdev *sd,
 
 	ret = __v4l2_ctrl_handler_setup(s5k2p6->sd.ctrl_handler);
 
+	/* PDAF tail mode off, which the vendor driver always writes pre-stream */
+	cci_write(s5k2p6->regmap, CCI_REG16(0x6028), 0x2000, &ret);
+	cci_write(s5k2p6->regmap, CCI_REG16(0x602a), 0x1bb0, &ret);
+	cci_write(s5k2p6->regmap, CCI_REG16(0x6f12), 0x0100, &ret);
+
 	cci_write(s5k2p6->regmap, CCI_REG16(0x6028), 0x4000, &ret);
 	cci_write(s5k2p6->regmap, CCI_REG16(0x0216), 0x0000, &ret);
 	cci_write(s5k2p6->regmap, CCI_REG16(0x31fa), 0x0000, &ret);

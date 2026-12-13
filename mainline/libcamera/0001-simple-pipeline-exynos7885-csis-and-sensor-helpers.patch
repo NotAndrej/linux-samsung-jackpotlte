@@ -16,9 +16,38 @@ S5K3P8SP (code 0x20 is 1x).
  	{ "imx7-csi", { { "pxp", 1 } }, true },
  	{ "intel-ipu6", {}, true },
  	{ "intel-ipu7", {}, true },
+@@ -393,7 +394,7 @@
+ 	const Transform &combinedTransform() const { return combinedTransform_; }
+ 
+ private:
+-	static constexpr unsigned int kNumBuffersDefault = 4;
++	static constexpr unsigned int kNumBuffersDefault = 2;
+ 	static constexpr unsigned int kNumBuffersMax = 32;
+ 
+ 	/*
+@@ -436,7 +437,7 @@
+ 
+ private:
+ 	static constexpr unsigned int kMaxQueuedRequestsDevice = 4;
+-	static constexpr unsigned int kNumInternalBuffers = 4;
++	static constexpr unsigned int kNumInternalBuffers = 2;
+ 
+ 	struct EntityData {
+ 		std::unique_ptr<V4L2VideoDevice> video;
+@@ -1257,8 +1258,8 @@
+ 			}
+ 		}
+ 
+-		if (maxOutputSize.width >= maxProcessedStreamSize.width &&
+-		    maxOutputSize.height >= maxProcessedStreamSize.height &&
++		if (maxOutputSize.width + 4 >= maxProcessedStreamSize.width &&
++		    maxOutputSize.height + 4 >= maxProcessedStreamSize.height &&
+ 		    captureSize.width >= maxRawStreamSize.width &&
+ 		    captureSize.height >= maxRawStreamSize.height) {
+ 			if (!pipeConfig_ || captureSize < pipeConfig_->captureSize ||
 --- a/src/ipa/libipa/camera_sensor_helper.cpp
 +++ b/src/ipa/libipa/camera_sensor_helper.cpp
-@@ -911,6 +911,32 @@
+@@ -911,6 +911,30 @@
  };
  REGISTER_CAMERA_SENSOR_HELPER("vd56g3", CameraSensorHelperVd56g3)
  
@@ -30,7 +59,6 @@ S5K3P8SP (code 0x20 is 1x).
 +		/* 10-bit black level; analogue gain code 0x20 is 1x */
 +		blackLevel_ = 64;
 +		gain_ = AnalogueGainLinear{ 1, 0, 0, 32 };
-+		exposureMargin_ = 8;
 +	}
 +};
 +REGISTER_CAMERA_SENSOR_HELPER("s5k2p6", CameraSensorHelperS5k2p6)
@@ -43,7 +71,6 @@ S5K3P8SP (code 0x20 is 1x).
 +		/* 10-bit black level; analogue gain code 0x20 is 1x */
 +		blackLevel_ = 64;
 +		gain_ = AnalogueGainLinear{ 1, 0, 0, 32 };
-+		exposureMargin_ = 77;
 +	}
 +};
 +REGISTER_CAMERA_SENSOR_HELPER("s5k3p8sp", CameraSensorHelperS5k3p8sp)

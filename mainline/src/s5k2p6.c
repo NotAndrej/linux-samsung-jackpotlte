@@ -4,9 +4,9 @@
  *
  * The rear camera of the Galaxy A8 (2018): 4 lanes, RAW10, on CSIS1. The
  * register settings come from the Samsung kernel of the A8 (2018), set file
- * B (fimc-is-cis-2p6), which is PDAF-capable; the PDAF tail is left on but
- * nothing reads the embedded statistics, so the visible frame is the full
- * 4608x3456 (or the 2x2 binned 2304x1728). Both modes run the same PLL:
+ * B (fimc-is-cis-2p6); the PDAF tail is switched off before stream-on (its
+ * second MIPI VC aborts the frame otherwise), so the visible frame is the
+ * full 4608x3456 (or the 2x2 binned 2304x1728). Both modes run the same PLL:
  * 26 MHz in, 1443 Mbit/s per lane for the full size, 1352 for the binned
  * one, video timing pixel clock 560.44 MHz, 5160 pixel clocks per line.
  */

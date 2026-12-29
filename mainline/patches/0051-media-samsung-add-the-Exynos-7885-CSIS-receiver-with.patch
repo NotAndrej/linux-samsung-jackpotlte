@@ -82,7 +82,7 @@ new file mode 100644
 index 000000000..f0429b551
 --- /dev/null
 +++ b/drivers/media/platform/samsung/exynos7885-csis/exynos7885-csis.c
-@@ -0,0 +1,1028 @@
+@@ -0,0 +1,1018 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Exynos 7885 MIPI CSI-2 receiver (CSIS v5.1) with its own write DMA
@@ -163,7 +163,6 @@ index 000000000..f0429b551
 +#define CSIS_DMA0_FMT			0x1004
 +#define  CSIS_DMA_FMT_1D		BIT(5)
 +#define  CSIS_DMA_FMT_PACKET		BIT(4)
-+#define  CSIS_DMA_FMT_PACK12		BIT(3)
 +#define  CSIS_DMA_FMT_DATAFORMAT	GENMASK(1, 0)
 +#define  CSIS_DMA_FMT_RAW10		0
 +#define CSIS_DMA0_ADDR(n)		(0x1010 + 4 * (n))
@@ -220,14 +219,6 @@ index 000000000..f0429b551
 +	{ MEDIA_BUS_FMT_SBGGR10_1X10, V4L2_PIX_FMT_SBGGR10, 0x2b },
 +	{ MEDIA_BUS_FMT_SGBRG10_1X10, V4L2_PIX_FMT_SGBRG10, 0x2b },
 +};
-+
-+/*
-+ * Debug: set PACK12 to see what the packed layout looks like. The buffers
-+ * keep the 16 bit size, so a smaller packed frame cannot overrun them.
-+ */
-+static bool pack;
-+module_param(pack, bool, 0644);
-+MODULE_PARM_DESC(pack, "debug: let the DMA pack RAW10 (buffers stay 16 bit)");
 +
 +struct csis_buffer {
 +	struct vb2_v4l2_buffer vb;
@@ -443,7 +434,6 @@ index 000000000..f0429b551
 +
 +	/* RAW10 to memory, line by line */
 +	csis_write(csis, CSIS_DMA0_FMT,
-+		   (pack ? CSIS_DMA_FMT_PACK12 : 0) |
 +		   FIELD_PREP(CSIS_DMA_FMT_DATAFORMAT, CSIS_DMA_FMT_RAW10));
 +	csis_write(csis, CSIS_DMA0_RESOL, pix->width);
 +	csis_write(csis, CSIS_DMA_DATA_CTRL, CSIS_DMA_INPUT_PRL);

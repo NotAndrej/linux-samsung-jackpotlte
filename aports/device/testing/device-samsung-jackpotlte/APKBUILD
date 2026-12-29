@@ -8,7 +8,7 @@ url="https://github.com/NotAndrej/linux-samsung-jackpotlte"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck pmb:kconfigcheck-community"
-depends="postmarketos-base linux-samsung-jackpotlte mkbootimg dbus alsa-utils pulseaudio-utils xwayland mesa-vulkan-panfrost vulkan-loader"
+depends="postmarketos-base linux-samsung-jackpotlte mkbootimg dbus alsa-utils pulseaudio-utils xwayland mesa-vulkan-panfrost vulkan-loader libcamera libcamera-ipa libcamera-tools"
 makedepends="devicepkg-dev"
 source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	jackpotlte-led.sh jackpotlte-led.service
@@ -21,7 +21,8 @@ source="deviceinfo jackpotlte-tune.sh jackpotlte-tune.service
 	gsk-cairo.conf flatpak-gsk-cairo.override 60_waydroid.nft waydroid-density.conf
 	vulkan-panvk.conf jackpotlte-sensorhub.sh jackpotlte-sensorhub.service
 	jackpotlte-touch.sh jackpotlte-touch.service
-	jackpotlte-nosuspend.service 10-jackpotlte-nosuspend.conf"
+	jackpotlte-nosuspend.service 10-jackpotlte-nosuspend.conf
+	90-feedbackd-s2mu004.rules"
 install="$pkgname.post-install"
 subpackages="$pkgname-nonfree-firmware:nonfree_firmware"
 
@@ -117,6 +118,9 @@ package() {
 		"$pkgdir/usr/lib/systemd/system/jackpotlte-nosuspend.service"
 	install -Dm644 "$startdir/10-jackpotlte-nosuspend.conf" \
 		"$pkgdir/etc/systemd/logind.conf.d/10-jackpotlte-nosuspend.conf"
+	# keyboard haptics: let feedbackd find the LRA rumble device
+	install -Dm644 "$startdir/90-feedbackd-s2mu004.rules" \
+		"$pkgdir/usr/lib/udev/rules.d/90-feedbackd-s2mu004.rules"
 }
 
 nonfree_firmware() {
@@ -155,4 +159,5 @@ e6940174cb14def19b4294ee166ce8f6832b3ac0cc270c4abdf2fa6adf96889822d160ae45b816ae
 8923f1e4909002296c0a89b5cf4584fe49809e6456471ddeae31022619a14be48b6cbb2c716b90f5151d160758dec7b0e25b56e29a925e21e195841c3e1aefdc  jackpotlte-touch.service
 378b43eac95df450d93b3ffc5628f3573826aa74f50288a9bb2e739820b193ee89ad555b39d84926fc945bfcbee2e2a149588388f56d1557e358b89284e7a15b  jackpotlte-nosuspend.service
 8235cec400e9610803302f08e40ea6e9494afbc4439d6e03574016eecac83a601e635df80bbfb014d12b2352136744519e2ab3e38e650278fb40300ebca730ab  10-jackpotlte-nosuspend.conf
+b7fc2778940452e9c79b5470cf178821ba6baa649b53a628c3e9bc4f363b136163e89069ac8c2d21596507f413c85e3c5ed0385e76a702756748f0a2d7b8fab0  90-feedbackd-s2mu004.rules
 "

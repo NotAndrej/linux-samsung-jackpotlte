@@ -39,12 +39,14 @@
 				regulator-name = "vqmmc_sd";
 				regulator-min-microvolt = <1800000>;
 				regulator-max-microvolt = <3375000>;
+				regulator-always-on;
 			};
 
 			vmmc_sd: ldo35 {
 				regulator-name = "vmmc_sd";
 				regulator-min-microvolt = <1800000>;
 				regulator-max-microvolt = <3400000>;
+				regulator-always-on;
 			};
 		};
 	};

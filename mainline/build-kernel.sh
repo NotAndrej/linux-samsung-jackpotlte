@@ -33,7 +33,7 @@ fi
 
 CFG=$(mktemp)
 trap 'rm -f "$CFG"' EXIT
-cat "$M/configs/t510.fragment" ${EXTRA_FRAGMENTS:-} > "$CFG"
+cat "$M/configs/jackpotlte.fragment" ${EXTRA_FRAGMENTS:-} > "$CFG"
 
 make -C "$K" -s allnoconfig KCONFIG_ALLCONFIG="$CFG"
 make -C "$K" -j"$(nproc)" Image "$DTB"

@@ -702,3 +702,9 @@ CONFIG_NVMEM_SYSFS=y
 # SCSC core recover the combo instead.
 CONFIG_CMDLINE="scsc_mx.disable_recovery_handling=0"
 CONFIG_CMDLINE_EXTEND=y
+
+# NFC: NXP PN553 on HSI2C2 (i2c_2), NXP-NCI driver
+CONFIG_NFC=y
+CONFIG_NFC_NCI=y
+CONFIG_NFC_NXP_NCI=y
+CONFIG_NFC_NXP_NCI_I2C=y

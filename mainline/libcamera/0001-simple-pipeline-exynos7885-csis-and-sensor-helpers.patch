@@ -57,7 +57,7 @@ S5K3P8SP (code 0x20 is 1x).
 +	CameraSensorHelperS5k2p6()
 +	{
 +		/* 10-bit black level; analogue gain code 0x20 is 1x */
-+		blackLevel_ = 64;
++		blackLevel_ = 4096;
 +		gain_ = AnalogueGainLinear{ 1, 0, 0, 32 };
 +	}
 +};
@@ -69,7 +69,7 @@ S5K3P8SP (code 0x20 is 1x).
 +	CameraSensorHelperS5k3p8sp()
 +	{
 +		/* 10-bit black level; analogue gain code 0x20 is 1x */
-+		blackLevel_ = 64;
++		blackLevel_ = 4096;
 +		gain_ = AnalogueGainLinear{ 1, 0, 0, 32 };
 +	}
 +};

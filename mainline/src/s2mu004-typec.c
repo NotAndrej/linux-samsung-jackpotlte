@@ -79,6 +79,7 @@
 #define S2MU004_PMIC_MUIC_CTRL_MASK	0x13
 #define S2MU004_PMIC_MUIC_CTRL_MANUAL	BIT(2)
 #define S2MU004_PMIC_MUIC_SW_USB	0x26
+#define S2MU004_PMIC_MUIC_SW_OTG	0x25	/* D+/D- to AP, VBUS to OTG boost */
 
 struct s2mu004_muic {
 	struct device *dev;
@@ -96,6 +97,11 @@ static int s2mu004_otg_vbus_enable(struct regulator_dev *rdev)
 {
 	struct regmap *map = rdev_get_regmap(rdev);
 	int ret;
+
+	ret = regmap_write(map, S2MU004_PMIC_MUIC_SW_CTRL,
+			   S2MU004_PMIC_MUIC_SW_OTG);
+	if (ret)
+		return ret;
 
 	ret = regmap_update_bits(map, S2MU004_PMIC_CHG_CTRL7,
 				 S2MU004_PMIC_VF_VBYP_MASK, 0) ?:
@@ -139,7 +145,9 @@ static int s2mu004_otg_vbus_disable(struct regulator_dev *rdev)
 				 S2MU004_PMIC_MODE_MASK,
 				 S2MU004_PMIC_CHG_MODE) ?:
 	      regmap_update_bits(map, S2MU004_PMIC_AFC_CTRL_AE,
-				 S2MU004_PMIC_AE_MASK, 0x8 << 4);
+				 S2MU004_PMIC_AE_MASK, 0x8 << 4) ?:
+	      regmap_write(map, S2MU004_PMIC_MUIC_SW_CTRL,
+			   S2MU004_PMIC_MUIC_SW_USB);
 	if (!ret)
 		dev_info(&rdev->dev, "OTG VBUS off\n");
 
@@ -343,14 +351,6 @@ static struct i2c_driver s2mu004_muic_driver = {
 #define S2MU004_CC_PR_MASK		GENMASK(3, 1)
 #define S2MU004_CC_PR_SINK		0x6	/* partner is a source: we are UFP */
 #define S2MU004_CC_PR_SOURCE		0xa	/* partner is a sink: we are DFP */
-/*
- * Some board revisions report the DFP/source (host) state with bit 6 set
- * instead of (or in addition to) the PR_SOURCE field.  The A8 (2018) reports
- * an attached OTG device as 0x41 (bit 6, bit 0) while a charger/source
- * reports 0x26 (PR_SINK); without this the role never becomes host and the
- * OTG VBUS boost is never switched on.
- */
-#define S2MU004_CC_PR_SOURCE_ALT	BIT(6)
 /* INT_STATUS4 bits we enable */
 #define S2MU004_CC_INT_PLUG		BIT(5)
 #define S2MU004_CC_INT_DETACH		BIT(4)
@@ -635,12 +635,7 @@ static void s2mu004_cc_update(struct s2mu004_cc *cc)
 		role = USB_ROLE_DEVICE;
 		break;
 	default:
-		/*
-		 * A partner that is a sink makes us the host (source); this
-		 * revision reports that with the alternate source bit.
-		 */
-		role = (mon2 & S2MU004_CC_PR_SOURCE_ALT) ?
-			USB_ROLE_HOST : USB_ROLE_NONE;
+		role = USB_ROLE_NONE;
 		break;
 	}
 

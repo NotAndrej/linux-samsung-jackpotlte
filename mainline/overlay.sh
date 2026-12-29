@@ -246,3 +246,9 @@ grep -q 'CONFIG_VIDEO_SR846' "$CAMMAKE" || sed -i '/CONFIG_VIDEO_S5K6A3/a obj-$(
 
 SR846INC='#include "exynos7885-jackpotlte-sr846.dtsi"'
 grep -qF "$SR846INC" "$DTS" || printf '\n%s\n' "$SR846INC" >> "$DTS"
+
+# NFC: NXP PN553 (nxp-nci) on HSI2C2
+cp "$M/dts/exynos7885-jackpotlte-nfc.dtsi" \
+	"$K/arch/arm64/boot/dts/exynos/exynos7885-jackpotlte-nfc.dtsi"
+NFCINC='#include "exynos7885-jackpotlte-nfc.dtsi"'
+grep -qF "$NFCINC" "$DTS" || printf '\n%s\n' "$NFCINC" >> "$DTS"

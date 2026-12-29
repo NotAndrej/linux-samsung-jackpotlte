@@ -6,14 +6,16 @@
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/interrupt-controller/irq.h>
 
-nfc_pvdd: regulator-nfc-pvdd {
-	compatible = "regulator-fixed";
-	regulator-name = "nfc_pvdd";
-	pinctrl-names = "default";
-	pinctrl-0 = <&nfc_pvdd_en>;
-	gpio = <&gpg1 5 GPIO_ACTIVE_HIGH>;
-	enable-active-high;
-	regulator-always-on;
+/ {
+	nfc_pvdd: regulator-nfc-pvdd {
+		compatible = "regulator-fixed";
+		regulator-name = "nfc_pvdd";
+		pinctrl-names = "default";
+		pinctrl-0 = <&nfc_pvdd_en>;
+		gpio = <&gpg1 5 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-always-on;
+	};
 };
 
 &pinctrl_alive {

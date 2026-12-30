@@ -6,7 +6,7 @@ Subject: [PATCH 25/53] arm64: dts: exynos7885: GPU DVFS through ACPM, G3D TMU
 Panfrost devfreq (simple_ondemand) over the ACPM G3D clock: the levels of
 the Samsung Exynos 7904 GPU table, 343-845 MHz, voltages chosen by ACPM.
 PLL_G3D follows every request. The G3D TMU (0x10074000, started by S-Boot)
-feeds a gpu-thermal zone that throttles the GPU from 75 C.
+feeds a gpu-thermal zone that throttles the GPU from 60 C.
 
 Co-Authored-By: Claude <noreply@anthropic.com>
 ---
@@ -64,7 +64,7 @@ index bc544d005..cccdf7371 100644
 +
 +			trips {
 +				gpu_alert: gpu-alert {
-+					temperature = <75000>;
++					temperature = <60000>;
 +					hysteresis = <5000>;
 +					type = "passive";
 +				};

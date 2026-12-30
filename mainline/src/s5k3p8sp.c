@@ -62,10 +62,10 @@ static const s64 s5k3p8sp_link_freq_menu[] = {
 	S5K3P8SP_LINK_FREQ,
 };
 
-/* The colour order at no flip is GR/BG; flips shift it */
+/* The colour order at no flip is GB/RG; flips shift it */
 static const u32 s5k3p8sp_mbus_formats[] = {
-	MEDIA_BUS_FMT_SGRBG10_1X10,	MEDIA_BUS_FMT_SRGGB10_1X10,
-	MEDIA_BUS_FMT_SBGGR10_1X10,	MEDIA_BUS_FMT_SGBRG10_1X10,
+	MEDIA_BUS_FMT_SGBRG10_1X10,	MEDIA_BUS_FMT_SBGGR10_1X10,
+	MEDIA_BUS_FMT_SRGGB10_1X10,	MEDIA_BUS_FMT_SGRBG10_1X10,
 };
 
 static const char * const s5k3p8sp_supply_names[] = {

@@ -142,7 +142,7 @@
 		vddio-supply = <&cam_vddio>;
 		lens-focus = <&ak7372>;
 		orientation = <1>;	/* back */
-		rotation = <90>;
+		rotation = <270>;
 
 		port {
 			rear_camera_out: endpoint {

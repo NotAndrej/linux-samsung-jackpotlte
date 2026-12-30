@@ -50,6 +50,8 @@ cp -r "$T"/aports/device/testing/device-samsung-jackpotlte \
       "$PMAPORTS"/device/testing/
 rm -rf "$PMAPORTS"/main/postmarketos-android-recovery-installer
 cp -r "$T"/aports/main/postmarketos-android-recovery-installer "$PMAPORTS"/main/
+rm -rf "$PMAPORTS"/temp/libcamera "$PMAPORTS"/temp/plasma-camera
+cp -r "$T"/aports/temp/libcamera "$T"/aports/temp/plasma-camera "$PMAPORTS"/temp/
 
 # track the latest stable kernel release (kernel.org)
 _lin=$PMAPORTS/device/testing/linux-samsung-jackpotlte/APKBUILD
@@ -81,6 +83,8 @@ run checksum linux-samsung-jackpotlte
 run checksum device-samsung-jackpotlte
 run checksum firmware-samsung-jackpotlte
 run build --force linux-samsung-jackpotlte
+run build --arch aarch64 --force libcamera
+run build --arch aarch64 --force plasma-camera
 run build --force device-samsung-jackpotlte
 run build --force firmware-samsung-jackpotlte
 run install --android-recovery-zip --recovery-install-partition USERDATA \

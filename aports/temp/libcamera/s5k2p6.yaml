@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: CC0-1.0
+%YAML 1.1
+---
+version: 1
+algorithms:
+  - BlackLevel:
+      # S5K2P6 pedestal is 64 in 10-bit; the soft ISP shifts << 8.
+      blackLevel: 4096
+  - Awb:
+  # No CCM until the sensor is calibrated against a colour target.
+  - Adjust:
+  - Agc:
+  - Af:
+      min: 0.0
+      max: 8.0
+      default: 1.0
+      step_coarse: 1.0
+      step_fine: 0.125
+      contrast_ratio: 0.75
+      settle: 1
+options:
+  max_output_width: 1280
+  max_output_height: 960
+...

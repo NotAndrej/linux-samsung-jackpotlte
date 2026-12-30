@@ -1,0 +1,160 @@
+diff --git a/src/contents/ui/camera/Viewfinder.qml b/src/contents/ui/camera/Viewfinder.qml
+index 405c20e..98ece76 100644
+--- a/src/contents/ui/camera/Viewfinder.qml
++++ b/src/contents/ui/camera/Viewfinder.qml
+@@ -35,4 +35,37 @@ Rectangle {
+         width: parent.width
+         height: parent.height
+     }
++
++    property point focusPoint
++    property bool showFocusIndicator: false
++
++    MouseArea {
++        anchors.fill: parent
++        enabled: root.camera.available && !root.camera.busy
++        onClicked: (mouse) => {
++            root.camera.focusAt(mouse.x, mouse.y);
++            root.focusPoint = Qt.point(mouse.x, mouse.y);
++            root.showFocusIndicator = true;
++            focusIndicatorTimer.restart();
++        }
++    }
++
++    Rectangle {
++        id: focusIndicator
++        width: Kirigami.Units.gridUnit * 3
++        height: width
++        radius: width / 2
++        color: "transparent"
++        border.color: "white"
++        border.width: 2
++        visible: root.showFocusIndicator
++        x: Math.max(0, Math.min(root.width - width, root.focusPoint.x - width / 2))
++        y: Math.max(0, Math.min(root.height - height, root.focusPoint.y - height / 2))
++    }
++
++    Timer {
++        id: focusIndicatorTimer
++        interval: 800
++        onTriggered: root.showFocusIndicator = false
++    }
+ }
+\ No newline at end of file
+diff --git a/src/plasmacamera.cpp b/src/plasmacamera.cpp
+index f19d172..739bc8c 100644
+--- a/src/plasmacamera.cpp
++++ b/src/plasmacamera.cpp
+@@ -327,6 +327,17 @@ void PlasmaCamera::setCameraFormat(const QCameraFormat &cameraFormat)
+     }
+ }
+ 
++void PlasmaCamera::focusAt(qreal x, qreal y)
++{
++    Q_UNUSED(x);
++    Q_UNUSED(y);
++
++    if (m_settings.requestFocus()) {
++        Q_EMIT settingsChanged(m_settings);
++        m_settings.clearAfTrigger();
++    }
++}
++
+ void PlasmaCamera::setAfWindow(const QSize &afWindow)
+ {
+     if (m_settings.canSetAfWindow() && m_settings.trySetAfWindow(afWindow)) {
+diff --git a/src/plasmacamera.h b/src/plasmacamera.h
+index 86af1af..6bcd034 100644
+--- a/src/plasmacamera.h
++++ b/src/plasmacamera.h
+@@ -92,6 +92,11 @@ public:
+      */
+     Q_INVOKABLE bool switchToNextCamera();
+ 
++    /*!
++     * Triggers a tap-to-focus scan on the current camera.
++     */
++    Q_INVOKABLE void focusAt(qreal x, qreal y);
++
+     /*!
+      * Starts the camera thread if not already started. This starts the viewfinder
+      * for generating previews.
+diff --git a/src/plasmacamera/settings.cpp b/src/plasmacamera/settings.cpp
+index 5cdb68e..6f4ba7d 100644
+--- a/src/plasmacamera/settings.cpp
++++ b/src/plasmacamera/settings.cpp
+@@ -42,6 +42,14 @@ void Settings::load(const libcamera::ControlInfoMap &infoMap)
+             m_afWindowAvailable = true;
+             break;
+ 
++        case libcamera::controls::AF_MODE:
++            m_afModeAvailable = true;
++            break;
++
++        case libcamera::controls::AF_TRIGGER:
++            m_afTriggerAvailable = true;
++            break;
++
+         case libcamera::controls::AWB_MODE:
+             // TODO: AwbModeEnum
+             m_wbModeAvailable = true;
+@@ -117,6 +125,14 @@ void Settings::set(libcamera::ControlList &controlMap)
+         controlMap.set(libcamera::controls::ExposureTime, m_exposureTime);
+     }
+ 
++    if (m_afModeAvailable) {
++        controlMap.set(libcamera::controls::AfMode, libcamera::controls::AfModeAuto);
++        if (m_afTriggerPending && m_afTriggerAvailable) {
++            controlMap.set(libcamera::controls::AfTrigger, libcamera::controls::AfTriggerStart);
++            m_afTriggerPending = false;
++        }
++    }
++
+     // TODO: implement the rest of the settings
+ }
+ 
+@@ -259,6 +275,21 @@ QSize Settings::getAfWindow() const
+     return m_afWindowTarget;
+ }
+ 
++bool Settings::requestFocus()
++{
++    if (!m_afModeAvailable || !m_afTriggerAvailable) {
++        return false;
++    }
++
++    m_afTriggerPending = true;
++    return true;
++}
++
++void Settings::clearAfTrigger()
++{
++    m_afTriggerPending = false;
++}
++
+ 
+ // White Balance (WB) Settings
+ /*
+diff --git a/src/plasmacamera/settings.h b/src/plasmacamera/settings.h
+index e09a764..afdf279 100644
+--- a/src/plasmacamera/settings.h
++++ b/src/plasmacamera/settings.h
+@@ -62,6 +62,8 @@ public:
+     bool trySetAfWindow(QSize window);
+     void unSetAfWindow();
+     QSize getAfWindow() const;
++    bool requestFocus();
++    void clearAfTrigger();
+ 
+ 
+     // White Balance (WB) Settings
+@@ -179,6 +181,9 @@ private:
+     bool m_afWindow = false;
+     bool m_afWindowUseDefault = true;
+     bool m_afWindowAvailable = false;
++    bool m_afModeAvailable = false;
++    bool m_afTriggerAvailable = false;
++    bool m_afTriggerPending = false;
+ 
+     // White Balance (WB) Settings
+     /*

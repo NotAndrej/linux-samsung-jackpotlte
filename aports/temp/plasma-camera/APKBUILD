@@ -1,0 +1,70 @@
+# The group tag is just to easily find this APKBUILD by some scripts for automation
+# group=kde-applications
+maintainer="Bart Ribbers <bribbers@disroot.org>"
+pkgname=plasma-camera
+pkgver=26.08.3
+pkgrel=1
+pkgdesc="Camera application for Plasma Mobile"
+# armhf blocked by qt6-qtdeclarative
+arch="all !armhf"
+url="https://invent.kde.org/plasma-mobile/plasma-camera"
+license="GPL-3.0-or-later AND BSD-3-Clause"
+depends="
+	gst-plugins-bad
+	gst-plugins-good
+	kirigami
+	kirigami-addons
+	libcamera
+	qt6-qtmultimedia
+	qt6-qtsensors
+	"
+makedepends="
+	extra-cmake-modules
+	kcoreaddons-dev
+	ki18n-dev
+	kirigami-dev
+	libcamera-dev
+	libkexiv2-dev
+	qt6-qtbase-dev
+	qt6-qtdeclarative-dev
+	qt6-qtmultimedia-dev
+	qt6-qtsensors-dev
+	qt6-qtsvg-dev
+	samurai
+	"
+checkdepends="appstream"
+subpackages="$pkgname-lang"
+_repo_url="https://invent.kde.org/plasma-mobile/plasma-camera.git"
+source="https://download.kde.org/stable/release-service/$pkgver/src/plasma-camera-$pkgver.tar.xz
+	0001-Libcamera-0.8-support.patch
+	0002-tap-to-focus.patch
+	"
+
+build() {
+	_ompinc=
+	for d in /usr/lib/gcc/*/*/include; do
+		[ -f "$d/omp.h" ] && _ompinc="-I$d"
+	done
+	cmake -B build -G Ninja \
+		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib \
+		-DCMAKE_CXX_STANDARD=20 \
+		-DCMAKE_C_FLAGS="$_ompinc" \
+		-DCMAKE_CXX_FLAGS="$_ompinc"
+	cmake --build build
+}
+
+check() {
+	ctest --test-dir build
+}
+
+package() {
+	DESTDIR="$pkgdir" cmake --install build
+}
+
+sha512sums="
+79e78339f5944e31adf04934f41fdbcdfe07f92e4a0658c86b3b2b5565d0a849f79461984677c4b1aea30ed5ee215400816025611a84ea47a265b2bee8bce62e  plasma-camera-26.08.3.tar.xz
+8a3ff9f94478864ceada300d6a6c7490c577e44574e2c5a733332b1524177fd129cbaddfdf7adce5110d1d25bf63ebd55fd063ca125c9dd21a0a6ef5499d1596  0001-Libcamera-0.8-support.patch
+b4760e5e5dbafb54fe2a1b1760874ebcae3f1c4dae0355d627466c2a6b52639d78661f2912895220cfa9d0432c1835128e7443666616b4263acdcfa9ed2c4177  0002-tap-to-focus.patch
+"

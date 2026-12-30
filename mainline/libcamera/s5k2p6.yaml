@@ -10,6 +10,14 @@ algorithms:
   # No CCM until the sensor is calibrated against a colour target.
   - Adjust:
   - Agc:
+  - Af:
+      min: 0.0
+      max: 8.0
+      default: 1.0
+      step_coarse: 1.0
+      step_fine: 0.125
+      contrast_ratio: 0.75
+      settle: 1
 options:
   max_output_width: 1280
   max_output_height: 960

@@ -29,3 +29,10 @@ Flash (only BOOT and USERDATA are ever written)
   adb sideload pmos-samsung-jackpotlte.zip       # recovery; writes USERDATA
 
 Kernel details are in mainline/README.md.
+
+Known issues
+------------
+- USB OTG host mode is disabled (bug): it broke MTP when enabled.
+- System suspend is disabled; the device stays awake.
+- Hardware video codec (MFC/JPEG/G2D), NFC firmware, and the sensor hub
+  are not supported yet.

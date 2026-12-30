@@ -32,8 +32,7 @@ cp "$M/dts/exynos7885-jackpotlte-sd.dtsi" \
 INC='#include "exynos7885-jackpotlte-sd.dtsi"'
 grep -qF "$INC" "$DTS" || printf '\n%s\n' "$INC" >> "$DTS"
 
-# USB-C: S2MU004 MUIC (D+/D- switch + OTG boost) and the PD/CC block that
-# drives the dwc3 role switch
+# USB-C: S2MU004 MUIC (D+/D- switch) and the PD/CC sink block
 cp "$M/src/s2mu004-typec.c" "$K/drivers/usb/typec/s2mu004-typec.c"
 
 KCONFIG="$K/drivers/usb/typec/Kconfig"
@@ -41,11 +40,8 @@ grep -q 'TYPEC_S2MU004' "$KCONFIG" || sed -i '/^config TYPEC_STUSB160X/i\
 config TYPEC_S2MU004\
 \ttristate "Samsung S2MU004 Type-C MUIC and CC controller driver"\
 \tdepends on I2C\
-\tdepends on USB_ROLE_SWITCH || !USB_ROLE_SWITCH\
 \thelp\
-\t  Say Y here if the USB-C port of the Samsung S2MU004 is to follow\
-\t  the CC controller: it sets the USB role switch dwc3 is bound to and\
-\t  turns the OTG boost on for a device on the port.\
+\t  Say Y here for the MUIC and CC block of the Samsung S2MU004.\
 \n' "$KCONFIG"
 
 MAKEFILE="$K/drivers/usb/typec/Makefile"

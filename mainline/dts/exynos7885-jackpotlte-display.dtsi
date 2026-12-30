@@ -79,18 +79,13 @@
 	 */
 	samsung,afbc-variant = <0>;
 	/*
-	 * ACPM DVFS clock 0 is "mif", the memory bus. No mainline driver
-	 * requests it, so it stays at the rate S-Boot left. Samsung floors it
-	 * at 1.352 GHz while the 1080p panel scans out and asks for 1.79-2.0
-	 * GHz at the top GPU OPPs. "samsung,mif-freq" (Hz) pins it from the
-	 * DECON driver once the ACPM clock appears; off by default. Compare
-	 * GPU busy/frequency, frame pacing and battery current with and
-	 * without it, e.g. <1352000000> or <1794000000>.
+	 * ACPM DVFS clock 0 is "mif", the memory bus. Pin it at the panel's
+	 * 1.352 GHz floor: the GPU tops out at 845 MHz, below Samsung's
+	 * 1.794 GHz step, so the higher rate only wastes power and heat.
 	 */
 	clocks = <&acpm_ipc 0>;
 	clock-names = "mif";
-	/* pin the memory bus high for this build */
-	samsung,mif-freq = <1794000000>;
+	samsung,mif-freq = <1352000000>;
 	status = "okay";
 };
 
@@ -100,34 +95,25 @@
 	/delete-property/ mmc-hs400-enhanced-strobe;
 };
 
-/* USB: dwc3 role-switched by the S2MU004 CC block; without a cable, a
- * peripheral so the configfs RNDIS + ACM gadget against a PC still works */
+/* USB device port only: OTG host mode is disabled because it breaks MTP. */
 &usbdrd {
 	status = "okay";
 };
 
 &usbdrd_dwc3 {
 	status = "okay";
-	dr_mode = "otg";
-	usb-role-switch;
-	role-switch-default-mode = "peripheral";
+	dr_mode = "peripheral";
 	phy_type = "utmi";
 	snps,quirk-frame-length-adjustment = <0x20>;
 	snps,dis_u2_susphy_quirk;
 	snps,dis_enblslpm_quirk;
-
-	port {
-		dwc3_hs: endpoint {
-			remote-endpoint = <&s2mu004_cc>;
-		};
-	};
 };
 
 &usbdrd_phy {
 	status = "okay";
 };
 
-/* S2MU004 IF-PMIC / MUIC (USB D+/D- switch, OTG boost) on i2c_1, addr 0x3D */
+/* S2MU004 IF-PMIC / MUIC (USB D+/D- switch, charger block) on i2c_1, 0x3D */
 &i2c_1 {
 	status = "okay";
 	clock-frequency = <400000>;
@@ -138,13 +124,6 @@
 
 		/* the same block is also the charger: VBUS and charge state */
 		samsung,charger;
-
-		/* VBUS for a device on the port, driven by the CC block */
-		otg_vbus: otg-vbus {
-			regulator-name = "otg-vbus";
-			regulator-min-microvolt = <5100000>;
-			regulator-max-microvolt = <5100000>;
-		};
 	};
 };
 
@@ -174,22 +153,6 @@
 		interrupts = <3 IRQ_TYPE_EDGE_FALLING>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&usbpd_irq>;
-
-		connector {
-			compatible = "usb-c-connector";
-			label = "USB-C";
-			power-role = "dual";
-			data-role = "dual";
-			try-power-role = "sink";
-			typec-power-opmode = "default";
-			vbus-supply = <&otg_vbus>;
-
-			port {
-				s2mu004_cc: endpoint {
-					remote-endpoint = <&dwc3_hs>;
-				};
-			};
-		};
 	};
 };
 

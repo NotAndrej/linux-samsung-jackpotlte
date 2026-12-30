@@ -68,10 +68,10 @@ static const s64 sr846_link_freq_menu[] = {
 	SR846_LINK_FREQ,
 };
 
-/* The CIS driver reports the first row as GRBG */
+/* The sensor outputs GB/RG in its first row pair */
 static const u32 sr846_mbus_formats[] = {
-	MEDIA_BUS_FMT_SGRBG10_1X10,	MEDIA_BUS_FMT_SRGGB10_1X10,
-	MEDIA_BUS_FMT_SBGGR10_1X10,	MEDIA_BUS_FMT_SGBRG10_1X10,
+	MEDIA_BUS_FMT_SGBRG10_1X10,	MEDIA_BUS_FMT_SBGGR10_1X10,
+	MEDIA_BUS_FMT_SRGGB10_1X10,	MEDIA_BUS_FMT_SGRBG10_1X10,
 };
 
 static const char * const sr846_supply_names[] = {

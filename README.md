@@ -65,8 +65,7 @@ README for the repo URL and signing key.
 
 `firmware/` contains proprietary Samsung vendor blobs used by Wi-Fi/BT, ABOX,
 ACPM, the sensor hub, the charger and TFA9872. They are not covered by the
-GPL and are not part of the kernel source. `firmware/extract-a8.sh` pulls the
-same files from a mounted `VENDOR` partition or vendor dump.
+GPL and are not part of the kernel source.
 
 ## Credits
 

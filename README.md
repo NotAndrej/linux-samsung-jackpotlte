@@ -55,11 +55,11 @@ README for the repo URL and signing key.
 ## Known issues
 
 - USB OTG host mode is removed: it broke MTP when enabled.
-- System suspend is disabled; the device stays awake.
+- System suspend is disabled; the device stays awake due to ABOX problems.
 - Hardware video codec (MFC/JPEG/G2D), NFC firmware, and the sensor hub
-  (auto-rotate) are not supported yet.
-- Cameras have no colour calibration.
-- microSD support is unverified.
+  (auto-rotate) are not supported.
+- Cameras have no color calibration.
+- microSD
 
 ## Firmware
 

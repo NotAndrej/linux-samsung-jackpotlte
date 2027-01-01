@@ -36,3 +36,6 @@ Known issues
 - System suspend is disabled; the device stays awake.
 - Hardware video codec (MFC/JPEG/G2D), NFC firmware, and the sensor hub
   are not supported yet.
+
+Credits:
+sm-t510-ubuntu (https://github.com/chelovechishee/sm-t510-ubuntu), © chelovechishee, GPL-2.0, the base of this port

@@ -10,7 +10,6 @@ samsung,firmware-dir so calliope_sram.bin and calliope_dram.bin are found
 without moving them around; without the property the old bare names are
 requested, as before.
 
-Co-Authored-By: Claude <noreply@anthropic.com>
 ---
  sound/soc/samsung/abox/abox.c | 31 ++++++++++++++++++++++++-------
  1 file changed, 24 insertions(+), 7 deletions(-)
